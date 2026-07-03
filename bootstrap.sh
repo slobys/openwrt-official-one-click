@@ -75,7 +75,7 @@ download_script() {
 
 required_script() {
     case "$1" in
-        common.sh|menu.sh|system-init.sh|expand-overlay.sh|istore.sh|arcane.sh|kspeeder.sh|theme-argon.sh|doctor.sh) return 0 ;;
+        common.sh|menu.sh|system-init.sh|expand-overlay.sh|istore.sh|arcane.sh|theme-argon.sh|doctor.sh) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -87,8 +87,9 @@ fi
 
 [ "$(id -u)" = "0" ] || die "请使用 root 用户执行"
 mkdir -p "$CACHE_DIR"
+rm -f "$CACHE_DIR/kspeeder.sh"
 
-for file in common.sh menu.sh system-init.sh expand-overlay.sh istore.sh arcane.sh kspeeder.sh theme-argon.sh doctor.sh; do
+for file in common.sh menu.sh system-init.sh expand-overlay.sh istore.sh arcane.sh theme-argon.sh doctor.sh; do
     target="$CACHE_DIR/$file"
     if [ "${OPENWRT_EASY_SKIP_UPDATE:-0}" = "1" ] && [ -s "$target" ]; then
         continue

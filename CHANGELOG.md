@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.10
+
+- 菜单移除 KSpeeder 安装入口，`bootstrap.sh` 不再下载 `kspeeder.sh`，并会清理设备上旧缓存的 `kspeeder.sh`；README 移除 KSpeeder 用法说明。
+- 菜单新增 Arcane 卸载入口，命令行新增 `openwrt-easy --arcane-uninstall`；卸载默认只移除 Arcane 管理面板容器和 LuCI 入口，保留 Docker、其它容器/项目以及 `/opt/arcane` 数据。
+
 ## 0.4.9
 
 - 增加 KSpeeder 可选 Docker 本地加速入口：菜单新增选项 5，命令行新增 `--kspeeder`。

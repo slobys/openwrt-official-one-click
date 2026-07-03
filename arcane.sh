@@ -152,9 +152,6 @@ resolve_registry_mirrors() {
         cn|china)
             printf '%s\n' "$DEFAULT_DOCKER_REGISTRY_MIRRORS"
             ;;
-        kspeeder)
-            printf '%s\n' "https://registry.linkease.net:5443"
-            ;;
         default|direct|foreign|global|proxy)
             printf '%s\n' "direct"
             ;;
@@ -818,6 +815,93 @@ EOF
 
     reload_luci_menu
 }
+
+remove_arcane_luci_entry() {
+    menu_file="/usr/share/luci/menu.d/luci-app-arcane.json"
+    view_file="/www/luci-static/resources/view/arcane/overview.js"
+    view_dir="/www/luci-static/resources/view/arcane"
+
+    rm -f "$menu_file" "$view_file"
+    rmdir "$view_dir" 2>/dev/null || true
+    reload_luci_menu
+}
+
+compose_down() {
+    if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+        if [ -f "$ARCANE_DIR/compose.yaml" ] || [ -f "$ARCANE_DIR/docker-compose.yml" ] || [ -f "$ARCANE_DIR/docker-compose.yaml" ]; then
+            if docker compose version >/dev/null 2>&1; then
+                (cd "$ARCANE_DIR" && docker compose down)
+                return 0
+            fi
+
+            if command -v docker-compose >/dev/null 2>&1; then
+                (cd "$ARCANE_DIR" && docker-compose down)
+                return 0
+            fi
+        fi
+
+        docker rm -f arcane >/dev/null 2>&1 || true
+        return 0
+    fi
+
+    return 1
+}
+
+uninstall_arcane() {
+    echo "================================================"
+    echo " Arcane 卸载"
+    echo "================================================"
+    echo
+    echo "将移除: Arcane 管理面板容器、Arcane LuCI 入口。"
+    echo "默认保留: Docker、其它容器/项目、/opt/arcane 配置和数据。"
+    echo
+    printf "确认卸载 Arcane 请输入 yes: "
+    read CONFIRM
+    CONFIRM="$(echo "$CONFIRM" | tr 'a-z' 'A-Z')"
+    [ "$CONFIRM" = "YES" ] || die "已取消"
+
+    if command -v docker >/dev/null 2>&1; then
+        if ! docker info >/dev/null 2>&1; then
+            init_script="$(docker_init_script 2>/dev/null || true)"
+            [ -n "$init_script" ] && "$init_script" start >/dev/null 2>&1 || true
+            wait_for_docker 20 >/dev/null 2>&1 || true
+        fi
+
+        log "停止并移除 Arcane 容器"
+        if ! compose_down; then
+            warn "Docker 当前不可用，跳过容器移除；LuCI 入口仍会被移除"
+        fi
+
+        if [ "${ARCANE_UNINSTALL_DELETE_DATA:-0}" = "1" ]; then
+            log "删除 Arcane Docker volume"
+            docker volume rm arcane_arcane-data >/dev/null 2>&1 || true
+        fi
+    else
+        warn "未检测到 docker 命令，跳过容器移除"
+    fi
+
+    log "移除 Arcane LuCI 入口"
+    remove_arcane_luci_entry
+
+    if [ "${ARCANE_UNINSTALL_DELETE_DATA:-0}" = "1" ]; then
+        log "删除 Arcane 配置目录: $ARCANE_DIR"
+        rm -rf "$ARCANE_DIR"
+    else
+        log "保留 Arcane 配置目录: $ARCANE_DIR"
+        log "如需彻底删除数据，可执行: ARCANE_UNINSTALL_DELETE_DATA=1 openwrt-easy --arcane-uninstall"
+    fi
+
+    log "Arcane 卸载完成"
+}
+
+case "${1:-}" in
+    --uninstall)
+        uninstall_arcane
+        exit 0
+        ;;
+    ""|--install|--update) ;;
+    *) die "未知 Arcane 参数: $1" ;;
+esac
 
 pkg_mgr="$(detect_pkg_mgr)"
 case "$pkg_mgr" in

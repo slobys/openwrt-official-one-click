@@ -43,6 +43,7 @@ openwrt-easy --init
 openwrt-easy --expand-overlay
 openwrt-easy --istore
 openwrt-easy --arcane
+openwrt-easy --kspeeder
 openwrt-easy --argon
 openwrt-easy --doctor
 ```
@@ -66,8 +67,9 @@ OPENWRT_EASY_FORCE_UPDATE=1 RAW_BASE=https://gitee.com/naiyou88/openwrt-official
 2. 自定义 overlay 扩容
 3. 安装 / 更新 iStore 软件中心
 4. 一键安装 / 更新 Arcane（含 LuCI 入口）
-5. 安装 Argon 主题
-6. 查看系统信息
+5. 安装 / 更新 KSpeeder（iStore增强同款 Docker 加速）
+6. 安装 Argon 主题
+7. 查看系统信息
 0. 退出
 ```
 
@@ -77,6 +79,7 @@ OPENWRT_EASY_FORCE_UPDATE=1 RAW_BASE=https://gitee.com/naiyou88/openwrt-official
 - overlay 扩容：检测 overlayfs、选择磁盘、创建 ext4 分区、写入 fstab。
 - iStore 软件中心：优先使用 iStore 仓库直装，失败时改用官方 `istore-reinstall.run`，只允许 `x86_64` 和 `arm64` 设备执行。
 - Arcane Docker 管理面板：安装 Docker / Compose，写入 `/opt/arcane/compose.yaml`，启动 `ghcr.io/getarcaneapp/manager:latest`，并添加 LuCI「服务 -> Arcane」入口。
+- KSpeeder Docker 镜像加速：安装 iStoreOS「iStore增强」同款 KSpeeder，自动把 Docker mirror 切到本机加速服务。
 - Argon 主题：下载并安装教程里的主题 APK。
 
 不建议脚本硬做的部分：
@@ -95,6 +98,7 @@ OPENWRT_EASY_FORCE_UPDATE=1 RAW_BASE=https://gitee.com/naiyou88/openwrt-official
 | `expand-overlay.sh` | overlay 扩容 |
 | `istore.sh` | 安装 / 更新 iStore 软件中心 |
 | `arcane.sh` | 安装 / 更新 Arcane Docker 管理面板 |
+| `kspeeder.sh` | 安装 / 更新 KSpeeder Docker 镜像加速 |
 | `theme-argon.sh` | Argon 主题安装 |
 | `doctor.sh` | 查看系统、架构、空间信息 |
 
@@ -114,9 +118,12 @@ OPENWRT_EASY_FORCE_UPDATE=1 RAW_BASE=https://gitee.com/naiyou88/openwrt-official
 - Arcane 安装时会补充 Docker Hub 镜像加速，提升 `corentinth/it-tools` 这类 Docker Hub 镜像的拉取速度；如果已有有效 mirror 默认会保留原配置。可通过 `DOCKER_REGISTRY_MIRRORS="https://mirror1 https://mirror2"` 自定义，设置 `DOCKER_REGISTRY_MIRRORS_MODE=replace` 强制替换旧 mirror，或设置 `DOCKER_REGISTRY_MIRRORS=none` 关闭。
 - Docker Hub mirror 只对 Docker Hub 镜像生效，不会加速 `ghcr.io/getarcaneapp/manager:latest` 这类 GHCR 镜像。
 - Arcane 配置默认写入 `/opt/arcane`，可通过 `ARCANE_DIR`、`ARCANE_PORT`、`ARCANE_PROJECTS_DIR`、`ARCANE_APP_URL`、`ARCANE_NETWORK_MODE` 覆盖。
+- KSpeeder 是 iStoreOS「iStore增强」对应的 Docker 镜像加速工具。脚本会下载官方 `ks-cli`，用 Docker Compose 启动 KSpeeder，并把 Docker mirror 设置为 `https://registry.linkease.net:5443`。管理面板默认是 `http://<LAN-IP>:5003`，加速服务默认监听 `5443`。
+- 如果你已经装了 Arcane，建议再执行一次 `openwrt-easy --kspeeder`；之后通过 Arcane 或命令行拉 Docker Hub 镜像都会优先走 KSpeeder。更多仓库加速能力取决于 KSpeeder 当前版本和账号能力。
 
 ## 致谢
 
 - iStore: <https://github.com/linkease/istore>
+- KSpeeder: <https://kspeeder.com/>
 - Argon: <https://github.com/jerrykuku/luci-theme-argon>
 - Arcane: <https://github.com/getarcaneapp/arcane>

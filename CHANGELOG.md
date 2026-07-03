@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.9
+
+- 增加 KSpeeder（iStoreOS「iStore增强」同款 Docker 镜像加速）一键安装入口：菜单新增选项 5，命令行新增 `--kspeeder`。
+- 新增 `kspeeder.sh`，自动安装 Docker 依赖、下载官方 `ks-cli`、用 Docker Compose 部署 KSpeeder，并把 Docker mirror 设置为 `https://registry.linkease.net:5443`。
+- README 补充 KSpeeder 用法、管理端口和与 Arcane 的配合说明。
+
 ## 0.4.8
 
 - 增加 Arcane Docker 管理面板一键安装入口：菜单新增选项 4，命令行新增 `--arcane`。

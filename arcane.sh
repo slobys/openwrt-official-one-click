@@ -154,6 +154,9 @@ resolve_registry_mirrors() {
         kspeeder)
             printf '%s\n' "https://registry.linkease.net:5443"
             ;;
+        direct|foreign|global|proxy)
+            printf '%s\n' "direct"
+            ;;
         *)
             printf '%s\n' "$mirrors"
             ;;
@@ -213,15 +216,8 @@ ensure_docker_registry_mirrors() {
     }
 
     custom="${DOCKER_REGISTRY_MIRRORS+x}"
-    mirrors="$(resolve_registry_mirrors "${DOCKER_REGISTRY_MIRRORS:-$DEFAULT_DOCKER_REGISTRY_MIRRORS}")"
+    mirrors="$(resolve_registry_mirrors "${DOCKER_REGISTRY_MIRRORS:-}")"
     mode="$DOCKER_REGISTRY_MIRRORS_MODE"
-
-    case "$mirrors" in
-        ""|0|off|false|none|direct)
-            log "Docker 镜像加速已按配置跳过"
-            return 0
-            ;;
-    esac
 
     case "$mode" in
         auto|keep|append|replace) ;;
@@ -231,6 +227,34 @@ ensure_docker_registry_mirrors() {
     uci -q show dockerd.globals >/dev/null 2>&1 || uci set dockerd.globals='globals'
 
     changed=0
+
+    case "$mirrors" in
+        ""|0|off|false|none|direct)
+            if [ "$mode" = "replace" ]; then
+                uci -q delete dockerd.globals.registry_mirrors && changed=1 || true
+                if [ "$changed" = "1" ]; then
+                    log "清除 Docker Hub 镜像加速，改为直连官方 registry"
+                    uci commit dockerd
+                    init_script="$(docker_init_script 2>/dev/null || true)"
+                    if [ -n "$init_script" ]; then
+                        "$init_script" restart || true
+                        if ! wait_for_docker 30; then
+                            show_docker_diagnostics
+                            die "清除 Docker 镜像加速后服务未正常运行"
+                        fi
+                    fi
+                else
+                    log "Docker Hub 镜像加速未配置，保持直连官方 registry"
+                fi
+                show_docker_registry_mirrors
+                return 0
+            fi
+
+            log "Docker Hub 镜像加速未显式配置，保持当前 Docker 设置；如需清除旧 mirror，可设置 DOCKER_REGISTRY_MIRRORS=direct DOCKER_REGISTRY_MIRRORS_MODE=replace"
+            show_docker_registry_mirrors
+            return 0
+            ;;
+    esac
 
     if [ "$mode" = "replace" ]; then
         uci -q delete dockerd.globals.registry_mirrors && changed=1 || true

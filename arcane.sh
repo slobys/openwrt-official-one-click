@@ -14,6 +14,7 @@ ARCANE_PUID="${ARCANE_PUID:-0}"
 ARCANE_PGID="${ARCANE_PGID:-0}"
 ARCANE_IMAGE="${ARCANE_IMAGE:-ghcr.io/getarcaneapp/manager:latest}"
 ARCANE_NETWORK_MODE="${ARCANE_NETWORK_MODE:-host}"
+DEFAULT_DOCKER_REGISTRY_MIRRORS="${DEFAULT_DOCKER_REGISTRY_MIRRORS:-https://docker.1panel.live https://docker.1ms.run https://docker.m.daocloud.io}"
 pkg_updated=0
 
 pkg_is_installed() {
@@ -121,6 +122,74 @@ start_docker() {
     "$init_script" uciadd >/dev/null 2>&1 || true
     "$init_script" start || true
     wait_for_docker 30
+}
+
+normalize_registry_mirror() {
+    mirror="$1"
+
+    while [ "${mirror%/}" != "$mirror" ]; do
+        mirror="${mirror%/}"
+    done
+
+    case "$mirror" in
+        http://*|https://*) printf '%s\n' "$mirror" ;;
+        *) return 1 ;;
+    esac
+}
+
+ensure_docker_registry_mirrors() {
+    command -v uci >/dev/null 2>&1 || {
+        warn "未检测到 uci，跳过 Docker 镜像加速配置"
+        return 0
+    }
+    [ -f /etc/config/dockerd ] || {
+        warn "未检测到 /etc/config/dockerd，跳过 Docker 镜像加速配置"
+        return 0
+    }
+
+    custom="${DOCKER_REGISTRY_MIRRORS+x}"
+    mirrors="${DOCKER_REGISTRY_MIRRORS:-$DEFAULT_DOCKER_REGISTRY_MIRRORS}"
+
+    case "$mirrors" in
+        ""|0|off|false|none|direct)
+            log "Docker 镜像加速已按配置跳过"
+            return 0
+            ;;
+    esac
+
+    if [ -z "$custom" ] && [ -n "$(uci -q get dockerd.globals.registry_mirrors 2>/dev/null || true)" ]; then
+        log "保留已有 Docker 镜像加速配置"
+        return 0
+    fi
+
+    uci -q show dockerd.globals >/dev/null 2>&1 || uci set dockerd.globals='globals'
+
+    changed=0
+    for mirror in $(printf '%s\n' "$mirrors" | tr ',' ' '); do
+        mirror="$(normalize_registry_mirror "$mirror" 2>/dev/null || true)"
+        [ -n "$mirror" ] || continue
+
+        uci_list_has dockerd.globals.registry_mirrors "$mirror" || {
+            uci add_list "dockerd.globals.registry_mirrors=$mirror"
+            changed=1
+        }
+    done
+
+    if [ "$changed" != "1" ]; then
+        return 0
+    fi
+
+    log "配置 Docker Hub 镜像加速"
+    uci commit dockerd
+
+    init_script="$(docker_init_script 2>/dev/null || true)"
+    [ -n "$init_script" ] || return 0
+
+    "$init_script" restart || true
+    if ! wait_for_docker 30; then
+        show_docker_diagnostics
+        die "Docker 镜像加速配置后服务未正常运行"
+    fi
 }
 
 firewall_zone_section() {
@@ -600,6 +669,7 @@ if ! start_docker; then
     show_docker_diagnostics
     die "Docker 服务未正常运行，请根据上面的日志排查内核模块、空间或 dockerd 配置"
 fi
+ensure_docker_registry_mirrors
 ensure_docker_lan_firewall
 
 mkdir -p "$ARCANE_DIR" "$ARCANE_PROJECTS_DIR"

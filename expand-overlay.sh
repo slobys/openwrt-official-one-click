@@ -139,7 +139,18 @@ resize_existing_overlay_partition() {
 
     echo
     echo "[6/9] 扩展 overlay 分区边界"
-    parted -s "$DISK" unit MiB resizepart "$PART_NUM" "${NEW_END_MB}MiB"
+    if ! parted -s "$DISK" unit MiB resizepart "$PART_NUM" "${NEW_END_MB}MiB"; then
+        warn "parted 提示分区正在使用，改用交互确认方式继续扩容"
+        if ! printf 'Yes\n' | parted ---pretend-input-tty "$DISK" unit MiB resizepart "$PART_NUM" "${NEW_END_MB}MiB"; then
+            if printf 'Yes\n' | parted "$DISK" unit MiB resizepart "$PART_NUM" "${NEW_END_MB}MiB"; then
+                :
+            else
+                warn "当前分区表:"
+                parted -s "$DISK" unit MiB print free >&2 || true
+                die "扩展 overlay 分区边界失败"
+            fi
+        fi
+    fi
     sleep 3
     command -v partprobe >/dev/null 2>&1 && partprobe "$DISK" 2>/dev/null || true
     block info >/dev/null 2>&1 || true

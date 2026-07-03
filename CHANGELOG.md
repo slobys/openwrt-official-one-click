@@ -11,6 +11,7 @@
 - Arcane 密钥生成增加 `hexdump` / `sha256sum` fallback，并在缺少随机数工具时尝试补装 `openssl-util` 或 `coreutils-od`。
 - 修正 Arcane 访问地址生成：当 OpenWrt LAN IP 带 CIDR 后缀时，自动去掉 `/24`，并修复旧 `.env` 中已经写入的错误 URL。
 - Arcane 默认改用 Docker host 网络模式，避开 OpenWrt Docker 端口映射在防火墙/nft 兼容层下可能无法从 LAN 访问的问题；安装后会检测本机 Web 端口并输出容器日志诊断。
+- Arcane 安装时会补齐 OpenWrt 防火墙 Docker zone 和 `lan -> docker` 转发，解决通过 Arcane 安装的普通 Docker Compose 项目端口映射后从局域网打不开的问题。
 
 ## 0.4.7
 

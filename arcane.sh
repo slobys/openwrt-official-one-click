@@ -123,6 +123,111 @@ start_docker() {
     wait_for_docker 30
 }
 
+firewall_zone_section() {
+    zone_name="$1"
+
+    command -v uci >/dev/null 2>&1 || return 1
+
+    for section in $(uci -q show firewall | sed -n 's/^\(firewall\.[^=]*\)=zone$/\1/p'); do
+        name="$(uci -q get "$section.name" 2>/dev/null || true)"
+        [ "$name" = "$zone_name" ] && {
+            printf '%s\n' "$section"
+            return 0
+        }
+    done
+
+    return 1
+}
+
+firewall_forwarding_exists() {
+    src="$1"
+    dest="$2"
+
+    command -v uci >/dev/null 2>&1 || return 1
+
+    for section in $(uci -q show firewall | sed -n 's/^\(firewall\.[^=]*\)=forwarding$/\1/p'); do
+        found_src="$(uci -q get "$section.src" 2>/dev/null || true)"
+        found_dest="$(uci -q get "$section.dest" 2>/dev/null || true)"
+        [ "$found_src" = "$src" ] && [ "$found_dest" = "$dest" ] && return 0
+    done
+
+    return 1
+}
+
+uci_list_has() {
+    key="$1"
+    value="$2"
+
+    current="$(uci -q get "$key" 2>/dev/null || true)"
+    for item in $current; do
+        [ "$item" = "$value" ] && return 0
+    done
+
+    return 1
+}
+
+uci_set_if_needed() {
+    key="$1"
+    value="$2"
+
+    [ "$(uci -q get "$key" 2>/dev/null || true)" = "$value" ] && return 1
+    uci set "$key=$value"
+    return 0
+}
+
+ensure_docker_lan_firewall() {
+    command -v uci >/dev/null 2>&1 || {
+        warn "未检测到 uci，跳过 Docker LAN 防火墙配置"
+        return 0
+    }
+    [ -x /etc/init.d/firewall ] || {
+        warn "未检测到 firewall init 脚本，跳过 Docker LAN 防火墙配置"
+        return 0
+    }
+
+    changed=0
+    zone="$(firewall_zone_section docker 2>/dev/null || true)"
+
+    if [ -z "$zone" ]; then
+        zone="firewall.$(uci add firewall zone)"
+        uci set "$zone.name=docker"
+        uci set "$zone.input=ACCEPT"
+        uci set "$zone.output=ACCEPT"
+        uci set "$zone.forward=ACCEPT"
+        uci add_list "$zone.network=docker"
+        changed=1
+    else
+        uci_set_if_needed "$zone.input" ACCEPT && changed=1
+        uci_set_if_needed "$zone.output" ACCEPT && changed=1
+        uci_set_if_needed "$zone.forward" ACCEPT && changed=1
+    fi
+
+    uci_list_has "$zone.network" docker || {
+        uci add_list "$zone.network=docker"
+        changed=1
+    }
+
+    # Docker Compose 会创建 br-xxxx 这类独立 bridge。按 172.16/12 纳入
+    # docker zone，LAN -> docker 转发才能覆盖这些动态网络。
+    uci_list_has "$zone.subnet" "172.16.0.0/12" || {
+        uci add_list "$zone.subnet=172.16.0.0/12"
+        changed=1
+    }
+
+    if ! firewall_forwarding_exists lan docker; then
+        forwarding="firewall.$(uci add firewall forwarding)"
+        uci set "$forwarding.src=lan"
+        uci set "$forwarding.dest=docker"
+        changed=1
+    fi
+
+    if [ "$changed" = "1" ]; then
+        log "放行 LAN 到 Docker bridge 的访问"
+        uci commit firewall
+        /etc/init.d/firewall restart >/dev/null 2>&1 || /etc/init.d/firewall reload >/dev/null 2>&1 || true
+    fi
+}
+
 compose_up() {
     if docker compose version >/dev/null 2>&1; then
         (cd "$ARCANE_DIR" && docker compose up -d)
@@ -495,6 +600,7 @@ if ! start_docker; then
     show_docker_diagnostics
     die "Docker 服务未正常运行，请根据上面的日志排查内核模块、空间或 dockerd 配置"
 fi
+ensure_docker_lan_firewall
 
 mkdir -p "$ARCANE_DIR" "$ARCANE_PROJECTS_DIR"
 write_arcane_env

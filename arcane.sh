@@ -13,6 +13,7 @@ ARCANE_PROJECTS_DIR="${ARCANE_PROJECTS_DIR:-$ARCANE_DIR/projects}"
 ARCANE_PUID="${ARCANE_PUID:-0}"
 ARCANE_PGID="${ARCANE_PGID:-0}"
 ARCANE_IMAGE="${ARCANE_IMAGE:-ghcr.io/getarcaneapp/manager:latest}"
+ARCANE_NETWORK_MODE="${ARCANE_NETWORK_MODE:-host}"
 pkg_updated=0
 
 pkg_is_installed() {
@@ -274,19 +275,25 @@ EOF
 }
 
 write_compose_file() {
-    cat > "$ARCANE_DIR/compose.yaml" <<EOF
+    case "$ARCANE_NETWORK_MODE" in
+        host|bridge) ;;
+        *) die "ARCANE_NETWORK_MODE 只支持 host 或 bridge" ;;
+    esac
+
+    if [ "$ARCANE_NETWORK_MODE" = "host" ]; then
+        cat > "$ARCANE_DIR/compose.yaml" <<EOF
 services:
   arcane:
     image: $ARCANE_IMAGE
     container_name: arcane
-    ports:
-      - "\${ARCANE_PORT:-3552}:3552"
+    network_mode: host
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - arcane-data:/app/data
       - \${ARCANE_PROJECTS_DIR:-$ARCANE_PROJECTS_DIR}:\${ARCANE_PROJECTS_DIR:-$ARCANE_PROJECTS_DIR}
     environment:
       - APP_URL=\${ARCANE_APP_URL}
+      - PORT=\${ARCANE_PORT:-3552}
       - PROJECTS_DIRECTORY=\${ARCANE_PROJECTS_DIR}
       - PUID=\${ARCANE_PUID:-0}
       - PGID=\${ARCANE_PGID:-0}
@@ -303,6 +310,94 @@ services:
 volumes:
   arcane-data:
 EOF
+        return 0
+    fi
+
+    cat > "$ARCANE_DIR/compose.yaml" <<EOF
+services:
+  arcane:
+    image: $ARCANE_IMAGE
+    container_name: arcane
+    ports:
+      - "\${ARCANE_PORT:-3552}:\${ARCANE_PORT:-3552}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - arcane-data:/app/data
+      - \${ARCANE_PROJECTS_DIR:-$ARCANE_PROJECTS_DIR}:\${ARCANE_PROJECTS_DIR:-$ARCANE_PROJECTS_DIR}
+    environment:
+      - APP_URL=\${ARCANE_APP_URL}
+      - PORT=\${ARCANE_PORT:-3552}
+      - PROJECTS_DIRECTORY=\${ARCANE_PROJECTS_DIR}
+      - PUID=\${ARCANE_PUID:-0}
+      - PGID=\${ARCANE_PGID:-0}
+      - ENCRYPTION_KEY=\${ENCRYPTION_KEY}
+      - JWT_SECRET=\${JWT_SECRET}
+      - TZ=\${TZ:-Asia/Shanghai}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/app/arcane", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  arcane-data:
+EOF
+}
+
+http_probe() {
+    url="$1"
+
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsS --max-time 5 "$url" >/dev/null 2>&1
+        return $?
+    fi
+
+    if command -v wget >/dev/null 2>&1; then
+        wget -q -T 5 -O /dev/null "$url" >/dev/null 2>&1
+        return $?
+    fi
+
+    return 2
+}
+
+wait_for_arcane_local() {
+    max_wait="${1:-60}"
+    waited=0
+
+    while [ "$waited" -lt "$max_wait" ]; do
+        http_probe "http://127.0.0.1:$ARCANE_PORT/api/health" && return 0
+        http_probe "http://127.0.0.1:$ARCANE_PORT/" && return 0
+        sleep 3
+        waited=$((waited + 3))
+    done
+
+    http_probe "http://127.0.0.1:$ARCANE_PORT/api/health" || http_probe "http://127.0.0.1:$ARCANE_PORT/"
+}
+
+show_arcane_diagnostics() {
+    warn "Arcane 本机访问检查失败，下面是诊断信息："
+
+    if command -v docker >/dev/null 2>&1; then
+        warn "docker ps:"
+        docker ps --filter "name=arcane" >&2 || true
+
+        warn "Arcane 容器日志:"
+        docker logs --tail 80 arcane 2>&1 | sed 's/^/[arcane] /' >&2 || true
+    fi
+
+    if command -v ss >/dev/null 2>&1; then
+        warn "端口监听:"
+        ss -lntp 2>/dev/null | grep ":$ARCANE_PORT" >&2 || true
+    elif command -v netstat >/dev/null 2>&1; then
+        warn "端口监听:"
+        netstat -lntp 2>/dev/null | grep ":$ARCANE_PORT" >&2 || true
+    fi
+
+    if command -v logread >/dev/null 2>&1; then
+        warn "最近 Arcane / Docker 相关系统日志:"
+        logread 2>/dev/null | grep -i 'arcane\|dockerd\|docker\|containerd' | tail -n 80 >&2 || true
+    fi
 }
 
 pkg_mgr="$(detect_pkg_mgr)"
@@ -333,7 +428,16 @@ write_arcane_env
 write_compose_file
 
 log "启动 / 更新 Arcane 容器"
+log "Arcane Docker 网络模式: $ARCANE_NETWORK_MODE"
 compose_up
+
+log "等待 Arcane Web 服务就绪"
+if wait_for_arcane_local 90; then
+    log "Arcane 本机端口已响应"
+else
+    show_arcane_diagnostics
+    warn "Arcane 容器已启动，但 OpenWrt 本机访问 127.0.0.1:$ARCANE_PORT 未响应，请根据上面的日志继续排查"
+fi
 
 log "Arcane 安装完成"
 log "访问地址: $(env_value ARCANE_APP_URL "$ARCANE_DIR/.env")"

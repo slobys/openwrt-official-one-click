@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.11
+
+- `expand-overlay.sh` 支持继续扩容已经挂载为独立 ext4 分区的 `/overlay`，例如 `/dev/mmcblk1p4`。脚本会检查该分区是否为最后一个分区、磁盘末尾是否仍有空闲空间，然后用 `parted resizepart` 扩展分区并用 `resize2fs` 扩展文件系统。
+- 如果上次已经扩了分区边界但文件系统尚未扩展，重新执行菜单 2 会先尝试补齐 ext4 文件系统大小，再判断是否还有空间继续扩。
+
 ## 0.4.10
 
 - Arcane 安装时会显示 Docker Root Dir、所在分区空间和 `docker system df` 概览，提醒小容量 overlay 可能被 Docker 镜像/容器/数据卷快速占满。

@@ -136,6 +136,13 @@ compose_up() {
     die "缺少 docker compose / docker-compose"
 }
 
+has_random_hex_tool() {
+    command -v openssl >/dev/null 2>&1 && return 0
+    command -v od >/dev/null 2>&1 && return 0
+    command -v hexdump >/dev/null 2>&1 && return 0
+    command -v dd >/dev/null 2>&1 && command -v sha256sum >/dev/null 2>&1 && command -v awk >/dev/null 2>&1
+}
+
 random_hex_32() {
     if command -v openssl >/dev/null 2>&1; then
         openssl rand -hex 32
@@ -148,7 +155,18 @@ random_hex_32() {
         return 0
     fi
 
-    die "缺少 openssl 或 od，无法生成 Arcane 密钥"
+    if command -v hexdump >/dev/null 2>&1; then
+        hexdump -v -n 32 -e '1/1 "%02x"' /dev/urandom
+        printf '\n'
+        return 0
+    fi
+
+    if command -v dd >/dev/null 2>&1 && command -v sha256sum >/dev/null 2>&1 && command -v awk >/dev/null 2>&1; then
+        dd if=/dev/urandom bs=32 count=1 2>/dev/null | sha256sum | awk '{print $1}'
+        return 0
+    fi
+
+    die "缺少 openssl、od、hexdump 或 sha256sum，无法生成 Arcane 密钥"
 }
 
 get_lan_ip() {
@@ -261,6 +279,9 @@ esac
 check_supported_arch
 
 ensure_pkg ca-bundle || warn "安装 ca-bundle 失败，继续尝试安装 Arcane"
+if ! has_random_hex_tool; then
+    ensure_pkg openssl-util openssl || ensure_pkg coreutils-od od || warn "安装密钥生成工具失败，稍后继续检测本机可用工具"
+fi
 ensure_pkg dockerd || die "安装 dockerd 失败，请先检查软件源和设备空间"
 ensure_pkg docker docker || die "安装 docker 客户端失败"
 ensure_pkg docker-compose || die "安装 docker-compose 失败"

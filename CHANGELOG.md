@@ -7,6 +7,7 @@
 - README 补充 Arcane 使用命令、默认访问地址、默认账号密码和 Docker 空间注意事项。
 - Bootstrap 默认刷新已缓存脚本，避免旧 `menu.sh` 留在设备上导致新增菜单项不可见；下载失败时仍会回退本地缓存。
 - Arcane 安装时增强 Docker 启动流程：等待 daemon 就绪，必要时停服后补跑 `dockerd uciadd`，失败时输出 init 状态、`docker info`、系统日志和内核日志。
+- Arcane 密钥生成增加 `hexdump` / `sha256sum` fallback，并在缺少随机数工具时尝试补装 `openssl-util` 或 `coreutils-od`。
 
 ## 0.4.7
 

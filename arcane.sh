@@ -41,20 +41,85 @@ ensure_pkg() {
     pkg_install_one "$pkg"
 }
 
-start_docker() {
+docker_init_script() {
     if [ -x /etc/init.d/dockerd ]; then
-        /etc/init.d/dockerd enable >/dev/null 2>&1 || true
-        /etc/init.d/dockerd restart >/dev/null 2>&1 || /etc/init.d/dockerd start
+        printf '%s\n' "/etc/init.d/dockerd"
         return 0
     fi
 
     if [ -x /etc/init.d/docker ]; then
-        /etc/init.d/docker enable >/dev/null 2>&1 || true
-        /etc/init.d/docker restart >/dev/null 2>&1 || /etc/init.d/docker start
+        printf '%s\n' "/etc/init.d/docker"
         return 0
     fi
 
-    die "没有找到 Docker 启动脚本，请确认 dockerd 已正确安装"
+    return 1
+}
+
+docker_ready() {
+    command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1
+}
+
+wait_for_docker() {
+    max_wait="${1:-30}"
+    waited=0
+
+    while [ "$waited" -lt "$max_wait" ]; do
+        docker_ready && return 0
+        sleep 2
+        waited=$((waited + 2))
+    done
+
+    docker_ready
+}
+
+show_docker_diagnostics() {
+    init_script="$(docker_init_script 2>/dev/null || true)"
+
+    warn "Docker 启动失败，下面是诊断信息："
+
+    if [ -n "$init_script" ]; then
+        warn "$init_script status:"
+        "$init_script" status >&2 || true
+    fi
+
+    if command -v docker >/dev/null 2>&1; then
+        warn "docker info:"
+        docker info 2>&1 | sed 's/^/[docker] /' >&2 || true
+    fi
+
+    if command -v logread >/dev/null 2>&1; then
+        warn "最近 Docker 相关系统日志:"
+        logread 2>/dev/null | grep -i 'dockerd\|docker\|containerd' | tail -n 60 >&2 || true
+    fi
+
+    if command -v dmesg >/dev/null 2>&1; then
+        warn "最近内核日志:"
+        dmesg 2>/dev/null | tail -n 40 >&2 || true
+    fi
+}
+
+start_docker() {
+    init_script="$(docker_init_script 2>/dev/null || true)"
+    [ -n "$init_script" ] || die "没有找到 Docker 启动脚本，请确认 dockerd 已正确安装"
+
+    "$init_script" enable >/dev/null 2>&1 || true
+
+    if wait_for_docker 10; then
+        return 0
+    fi
+
+    "$init_script" start || true
+    if wait_for_docker 30; then
+        return 0
+    fi
+
+    # dockerd 的 post-install 会执行 uciadd；如果当时服务已在运行，会提示
+    # "Please stop dockerd service first" 并跳过。这里停服后补一次初始化。
+    "$init_script" stop >/dev/null 2>&1 || true
+    sleep 2
+    "$init_script" uciadd >/dev/null 2>&1 || true
+    "$init_script" start || true
+    wait_for_docker 30
 }
 
 compose_up() {
@@ -201,10 +266,11 @@ ensure_pkg docker docker || die "安装 docker 客户端失败"
 ensure_pkg docker-compose || die "安装 docker-compose 失败"
 
 log "启动 Docker 服务"
-start_docker
-
 command -v docker >/dev/null 2>&1 || die "docker 命令不可用"
-docker info >/dev/null 2>&1 || die "Docker 服务未正常运行"
+if ! start_docker; then
+    show_docker_diagnostics
+    die "Docker 服务未正常运行，请根据上面的日志排查内核模块、空间或 dockerd 配置"
+fi
 
 mkdir -p "$ARCANE_DIR" "$ARCANE_PROJECTS_DIR"
 write_arcane_env

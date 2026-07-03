@@ -49,7 +49,7 @@ while :; do
 2. 自定义 overlay 扩容
 3. 安装 / 更新 iStore 软件中心
 4. 一键安装 / 更新 Arcane（含 LuCI 入口）
-5. 安装 / 更新 KSpeeder（iStore增强同款 Docker 加速）
+5. 安装 / 更新 KSpeeder（可选 Docker 本地加速）
 6. 安装 Argon 主题
 7. 查看系统信息
 0. 退出

@@ -243,7 +243,7 @@ start_docker || die "Docker 服务未正常运行"
 
 ensure_ks_cli
 
-log "安装 / 更新 KSpeeder（iStore增强同款 Docker 镜像加速）"
+log "安装 / 更新 KSpeeder（可选 Docker 本地加速）"
 "$KSPEEDER_BIN" installer install \
     --force-docker \
     --yes \

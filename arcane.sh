@@ -14,7 +14,7 @@ ARCANE_PUID="${ARCANE_PUID:-0}"
 ARCANE_PGID="${ARCANE_PGID:-0}"
 ARCANE_IMAGE="${ARCANE_IMAGE:-ghcr.io/getarcaneapp/manager:latest}"
 ARCANE_NETWORK_MODE="${ARCANE_NETWORK_MODE:-host}"
-DEFAULT_DOCKER_REGISTRY_MIRRORS="${DEFAULT_DOCKER_REGISTRY_MIRRORS:-https://docker.1panel.live https://docker.1ms.run https://docker.m.daocloud.io}"
+DEFAULT_DOCKER_REGISTRY_MIRRORS="${DEFAULT_DOCKER_REGISTRY_MIRRORS:-https://docker.1ms.run https://docker.m.daocloud.io}"
 DOCKER_REGISTRY_MIRRORS_MODE="${DOCKER_REGISTRY_MIRRORS_MODE:-auto}"
 pkg_updated=0
 
@@ -138,6 +138,25 @@ normalize_registry_mirror() {
     esac
 }
 
+resolve_registry_mirrors() {
+    mirrors="$1"
+
+    case "$mirrors" in
+        istore|istoreos)
+            printf '%s\n' "http://mirror.baidubce.com"
+            ;;
+        cn|china|default)
+            printf '%s\n' "$DEFAULT_DOCKER_REGISTRY_MIRRORS"
+            ;;
+        kspeeder)
+            printf '%s\n' "https://registry.linkease.net:5443"
+            ;;
+        *)
+            printf '%s\n' "$mirrors"
+            ;;
+    esac
+}
+
 is_bad_registry_mirror() {
     mirror="$1"
 
@@ -191,7 +210,7 @@ ensure_docker_registry_mirrors() {
     }
 
     custom="${DOCKER_REGISTRY_MIRRORS+x}"
-    mirrors="${DOCKER_REGISTRY_MIRRORS:-$DEFAULT_DOCKER_REGISTRY_MIRRORS}"
+    mirrors="$(resolve_registry_mirrors "${DOCKER_REGISTRY_MIRRORS:-$DEFAULT_DOCKER_REGISTRY_MIRRORS}")"
     mode="$DOCKER_REGISTRY_MIRRORS_MODE"
 
     case "$mirrors" in

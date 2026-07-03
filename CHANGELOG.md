@@ -4,6 +4,7 @@
 
 - 增加 Arcane Docker 管理面板一键安装入口：菜单新增选项 4，命令行新增 `--arcane`。
 - 新增 `arcane.sh`，自动安装 `dockerd` / `docker` / `docker-compose`，生成 `/opt/arcane/compose.yaml` 和密钥配置，并启动官方 `ghcr.io/getarcaneapp/manager:latest` 容器。
+- Arcane 安装后会自动添加 LuCI「服务 -> Arcane」入口，页面内嵌 Arcane 并提供新窗口打开按钮。
 - README 补充 Arcane 使用命令、默认访问地址、默认账号密码和 Docker 空间注意事项。
 - Bootstrap 默认刷新已缓存脚本，避免旧 `menu.sh` 留在设备上导致新增菜单项不可见；下载失败时仍会回退本地缓存。
 - Arcane 安装时增强 Docker 启动流程：等待 daemon 就绪，必要时停服后补跑 `dockerd uciadd`，失败时输出 init 状态、`docker info`、系统日志和内核日志。

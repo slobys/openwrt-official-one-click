@@ -400,6 +400,79 @@ show_arcane_diagnostics() {
     fi
 }
 
+install_arcane_luci_entry() {
+    menu_dir="/usr/share/luci/menu.d"
+    luci_static_dir="/www/luci-static/resources"
+    view_dir="$luci_static_dir/view/arcane"
+    menu_file="$menu_dir/luci-app-arcane.json"
+    view_file="$view_dir/overview.js"
+
+    if [ ! -d "$menu_dir" ] || [ ! -d "$luci_static_dir" ]; then
+        warn "未检测到 LuCI 资源目录，跳过 Arcane LuCI 入口"
+        return 0
+    fi
+
+    mkdir -p "$view_dir"
+
+    cat > "$menu_file" <<'EOF'
+{
+  "admin/services/arcane": {
+    "title": "Arcane",
+    "order": 90,
+    "action": {
+      "type": "view",
+      "path": "arcane/overview"
+    }
+  }
+}
+EOF
+
+    cat > "$view_file" <<EOF
+'use strict';
+'require view';
+
+function arcaneUrl() {
+    var host = window.location.hostname || '$(get_lan_ip)';
+
+    if (host.indexOf(':') !== -1 && host.charAt(0) !== '[')
+        host = '[' + host + ']';
+
+    return 'http://' + host + ':$ARCANE_PORT/';
+}
+
+return view.extend({
+    render: function() {
+        var url = arcaneUrl();
+
+        return E('div', { 'class': 'cbi-map' }, [
+            E('h2', {}, [ _('Arcane') ]),
+            E('div', { 'class': 'cbi-section' }, [
+                E('p', {}, [
+                    E('a', {
+                        'class': 'btn cbi-button cbi-button-apply',
+                        'href': url,
+                        'target': '_blank',
+                        'rel': 'noopener'
+                    }, [ _('Open Arcane') ])
+                ]),
+                E('iframe', {
+                    'src': url,
+                    'style': 'width:100%;min-height:72vh;border:1px solid #ddd;border-radius:4px;background:#fff;',
+                    'loading': 'eager'
+                })
+            ])
+        ]);
+    },
+
+    handleSaveApply: null,
+    handleSave: null,
+    handleReset: null
+});
+EOF
+
+    reload_luci_menu
+}
+
 pkg_mgr="$(detect_pkg_mgr)"
 case "$pkg_mgr" in
     apk|opkg) ;;
@@ -439,8 +512,12 @@ else
     warn "Arcane 容器已启动，但 OpenWrt 本机访问 127.0.0.1:$ARCANE_PORT 未响应，请根据上面的日志继续排查"
 fi
 
+log "安装 / 更新 Arcane LuCI 入口"
+install_arcane_luci_entry
+
 log "Arcane 安装完成"
 log "访问地址: $(env_value ARCANE_APP_URL "$ARCANE_DIR/.env")"
+log "LuCI 入口: 服务 -> Arcane"
 log "默认账号: arcane"
 log "默认密码: arcane-admin"
 log "首次登录后请立即修改默认密码"

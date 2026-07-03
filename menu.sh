@@ -46,7 +46,7 @@ while :; do
 1. 基础初始化（时区 / 中文界面 / SFTP / 常用下载工具）
 2. 自定义 overlay 扩容
 3. 安装 / 更新 iStore 软件中心
-4. 一键安装 / 更新 Arcane Docker 管理面板
+4. 一键安装 / 更新 Arcane（含 LuCI 入口）
 5. 安装 Argon 主题
 6. 查看系统信息
 0. 退出

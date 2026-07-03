@@ -110,7 +110,7 @@ OPENWRT_EASY_FORCE_UPDATE=1 RAW_BASE=https://gitee.com/naiyou88/openwrt-official
 - iStore 安装会先补 `curl` / `ca-bundle`，再从 `istore.linkease.com` / `istore.istoreos.com` / `repo.istoreos.com` 仓库直装，避开 GitHub 官方脚本超时。
 - iStore 安装完成后会刷新 LuCI 菜单缓存、重启 Web 相关服务并启动 `tasks`，让软件中心尽量不重启系统就出现在菜单里。
 - iStore 官方安装脚本只支持 `x86_64` 和 `arm64` 设备，其它架构会直接退出。
-- Arcane 依赖 Docker，脚本会安装 `dockerd` / `docker` / `docker-compose` 并启动 `/etc/init.d/dockerd`。建议先完成 overlay 扩容，避免 Docker 镜像占满系统空间。
+- Arcane 依赖 Docker，脚本会安装 `dockerd` / `docker` / `docker-compose` 并启动 `/etc/init.d/dockerd`。建议先完成 overlay 扩容，避免 Docker 镜像占满系统空间；如果设备系统分区本身较小，可把 Docker 数据目录放到外置盘或大分区，例如：`DOCKER_DATA_ROOT=/mnt/sda1/docker openwrt-easy --arcane`。
 - Arcane 官方容器镜像支持 `x86_64` / `arm64` / `armv7` / `riscv64`，其它架构会直接退出。
 - Arcane 默认访问地址是 `http://<LAN-IP>:3552`，也会添加到 LuCI「服务 -> Arcane」；默认账号 `arcane`，默认密码 `arcane-admin`，首次登录后请立即修改密码。
 - Arcane 默认使用 Docker host 网络模式，避开 OpenWrt Docker 端口映射在防火墙/nft 兼容层下可能无法从 LAN 访问的问题；如需恢复端口映射，可设置 `ARCANE_NETWORK_MODE=bridge`。
@@ -118,7 +118,7 @@ OPENWRT_EASY_FORCE_UPDATE=1 RAW_BASE=https://gitee.com/naiyou88/openwrt-official
 - Arcane 默认不再主动写入 Docker Hub mirror，并会清除本脚本曾经写入的国内 / KSpeeder mirror，避免已有国外出口时反而绕到国内镜像源；如果你明确需要 mirror，可通过 `DOCKER_REGISTRY_MIRRORS="https://mirror1 https://mirror2"` 自定义，设置 `DOCKER_REGISTRY_MIRRORS_MODE=replace` 强制替换旧 mirror。预设值：`DOCKER_REGISTRY_MIRRORS=direct|foreign|global|proxy` 表示直连官方 registry，配合 `DOCKER_REGISTRY_MIRRORS_MODE=replace` 会清除所有旧 mirror；`DOCKER_REGISTRY_MIRRORS=istore` 使用 iStoreOS 旧配置中常见的 `http://mirror.baidubce.com`，`DOCKER_REGISTRY_MIRRORS=cn` 使用脚本内置国内候选，`DOCKER_REGISTRY_MIRRORS=kspeeder` 使用本机 KSpeeder mirror。
 - Arcane 默认把项目镜像拉取超时 `DOCKER_IMAGE_PULL_TIMEOUT` 放宽到 `3600` 秒，避免国内网络拉大镜像时被 Arcane 10 分钟默认超时取消；可用 `ARCANE_DOCKER_IMAGE_PULL_TIMEOUT` 覆盖。
 - Docker Hub mirror 只对 Docker Hub 镜像生效，不会加速 `ghcr.io/getarcaneapp/manager:latest` 这类 GHCR 镜像。
-- Arcane 配置默认写入 `/opt/arcane`，可通过 `ARCANE_DIR`、`ARCANE_PORT`、`ARCANE_PROJECTS_DIR`、`ARCANE_APP_URL`、`ARCANE_NETWORK_MODE`、`ARCANE_DOCKER_IMAGE_PULL_TIMEOUT` 覆盖。
+- Arcane 配置默认写入 `/opt/arcane`，可通过 `ARCANE_DIR`、`ARCANE_PORT`、`ARCANE_PROJECTS_DIR`、`ARCANE_APP_URL`、`ARCANE_NETWORK_MODE`、`ARCANE_DOCKER_IMAGE_PULL_TIMEOUT` 覆盖。Docker 镜像、容器层和数据卷默认由 OpenWrt `dockerd` 写入 `data_root`，通常是 `/opt/docker`；它和系统 overlay 在同一分区时，几个镜像就可能占满空间。可用 `openwrt-easy --doctor` 查看 Docker Root Dir 和 `docker system df` 占用。
 - KSpeeder 是可选本地 Docker 镜像加速工具。脚本会下载官方 `ks-cli`，用 Docker Compose 启动 KSpeeder，并把 Docker mirror 设置为 `https://registry.linkease.net:5443`。管理面板默认是 `http://<LAN-IP>:5003`，加速服务默认监听 `5443`。
 - 如果你已经装了 Arcane，可以执行 `openwrt-easy --kspeeder` 测试本地加速；之后通过 Arcane 或命令行拉 Docker Hub 镜像都会优先走 KSpeeder。更多仓库加速能力取决于 KSpeeder 当前版本和账号能力。
 

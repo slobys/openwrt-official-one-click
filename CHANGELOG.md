@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.10
+
+- Arcane 安装时会显示 Docker Root Dir、所在分区空间和 `docker system df` 概览，提醒小容量 overlay 可能被 Docker 镜像/容器/数据卷快速占满。
+- Arcane 支持通过 `DOCKER_DATA_ROOT=/mnt/sda1/docker openwrt-easy --arcane` 设置 OpenWrt `dockerd.globals.data_root`，方便把后续 Docker 数据放到外置盘或大分区。
+- `doctor.sh` 增加 Docker 空间诊断，输出 Docker Root Dir、Docker 数据目录所在分区、`docker system df` 和目录大小。
+
 ## 0.4.9
 
 - 增加 KSpeeder 可选 Docker 本地加速入口：菜单新增选项 5，命令行新增 `--kspeeder`。

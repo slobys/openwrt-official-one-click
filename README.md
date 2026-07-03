@@ -76,7 +76,7 @@ OPENWRT_EASY_FORCE_UPDATE=1 RAW_BASE=https://gitee.com/naiyou88/openwrt-official
 ## 这篇教程里适合一键化的部分
 
 - 基础初始化：设置 `Asia/Shanghai` 时区，安装 SFTP、中文语言包、常用下载工具。
-- overlay 扩容：检测 overlayfs；如果 `/overlay` 已经是独立 ext4 分区，则继续扩展当前分区和文件系统；否则选择磁盘、创建 ext4 分区、写入 fstab。
+- overlay 扩容：检测 overlayfs、选择磁盘、创建 ext4 分区、写入 fstab。
 - iStore 软件中心：优先使用 iStore 仓库直装，失败时改用官方 `istore-reinstall.run`，只允许 `x86_64` 和 `arm64` 设备执行。
 - Arcane Docker 管理面板：安装 Docker / Compose，写入 `/opt/arcane/compose.yaml`，启动 `ghcr.io/getarcaneapp/manager:latest`，并添加 LuCI「服务 -> Arcane」入口。
 - KSpeeder Docker 镜像加速：可选安装 KSpeeder，把 Docker mirror 切到本机加速服务。
@@ -105,7 +105,7 @@ OPENWRT_EASY_FORCE_UPDATE=1 RAW_BASE=https://gitee.com/naiyou88/openwrt-official
 ## 注意
 
 - 当前重点适配 OpenWrt 25.12+ / `apk`。
-- overlay 扩容会修改分区表，执行前先备份配置。若 `/overlay` 已经挂载在 `/dev/mmcblk1p4`、`/dev/sda4` 这类独立 ext4 分区上，脚本会在该分区是最后一个分区且磁盘末尾仍有空闲空间时继续扩容当前分区。
+- overlay 扩容会修改分区表，执行前先备份配置。
 - 基础初始化会恢复 OpenWrt 默认的 `uclient-fetch` wget；OpenWrt 25.12 的 apk 在部分机型上会被完整 wget / wget-nossl 影响。
 - iStore 安装会先补 `curl` / `ca-bundle`，再从 `istore.linkease.com` / `istore.istoreos.com` / `repo.istoreos.com` 仓库直装，避开 GitHub 官方脚本超时。
 - iStore 安装完成后会刷新 LuCI 菜单缓存、重启 Web 相关服务并启动 `tasks`，让软件中心尽量不重启系统就出现在菜单里。

@@ -8,6 +8,7 @@
 - Bootstrap 默认刷新已缓存脚本，避免旧 `menu.sh` 留在设备上导致新增菜单项不可见；下载失败时仍会回退本地缓存。
 - Arcane 安装时增强 Docker 启动流程：等待 daemon 就绪，必要时停服后补跑 `dockerd uciadd`，失败时输出 init 状态、`docker info`、系统日志和内核日志。
 - Arcane 密钥生成增加 `hexdump` / `sha256sum` fallback，并在缺少随机数工具时尝试补装 `openssl-util` 或 `coreutils-od`。
+- 修正 Arcane 访问地址生成：当 OpenWrt LAN IP 带 CIDR 后缀时，自动去掉 `/24`，并修复旧 `.env` 中已经写入的错误 URL。
 
 ## 0.4.7
 

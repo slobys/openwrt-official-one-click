@@ -169,11 +169,19 @@ random_hex_32() {
     die "缺少 openssl、od、hexdump 或 sha256sum，无法生成 Arcane 密钥"
 }
 
+strip_cidr_suffix() {
+    value="$1"
+    case "$value" in
+        */*) printf '%s\n' "${value%%/*}" ;;
+        *) printf '%s\n' "$value" ;;
+    esac
+}
+
 get_lan_ip() {
     if command -v uci >/dev/null 2>&1; then
         ipaddr="$(uci -q get network.lan.ipaddr 2>/dev/null || true)"
         [ -n "$ipaddr" ] && {
-            printf '%s\n' "$ipaddr"
+            strip_cidr_suffix "$ipaddr"
             return 0
         }
     fi
@@ -195,6 +203,32 @@ get_lan_ip() {
     fi
 
     printf '%s\n' "192.168.1.1"
+}
+
+normalize_arcane_app_url() {
+    url="$1"
+    [ -n "$url" ] || return 0
+
+    case "$url" in
+        http://*/*:*|https://*/*:*)
+            scheme="${url%%://*}"
+            rest="${url#*://}"
+            host="${rest%%/*}"
+            cidr_port="${rest#*/}"
+            case "$host" in
+                *.*.*.*)
+                    case "$cidr_port" in
+                        *:*)
+                            printf '%s://%s:%s\n' "$scheme" "$host" "${cidr_port#*:}"
+                            return 0
+                            ;;
+                    esac
+                    ;;
+            esac
+            ;;
+    esac
+
+    printf '%s\n' "$url"
 }
 
 check_supported_arch() {
@@ -223,6 +257,7 @@ write_arcane_env() {
     jwt_secret="$(env_value JWT_SECRET "$env_file" 2>/dev/null || true)"
 
     [ -n "$app_url" ] || app_url="${ARCANE_APP_URL:-http://$(get_lan_ip):$ARCANE_PORT}"
+    app_url="$(normalize_arcane_app_url "$app_url")"
     [ -n "$encryption_key" ] || encryption_key="$(random_hex_32)"
     [ -n "$jwt_secret" ] || jwt_secret="$(random_hex_32)"
 

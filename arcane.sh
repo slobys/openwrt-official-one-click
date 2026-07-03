@@ -19,6 +19,7 @@ ARCANE_REGISTRY_TIMEOUT="${ARCANE_REGISTRY_TIMEOUT:-${REGISTRY_TIMEOUT:-}}"
 ARCANE_DOCKER_API_TIMEOUT="${ARCANE_DOCKER_API_TIMEOUT:-${DOCKER_API_TIMEOUT:-}}"
 DEFAULT_DOCKER_REGISTRY_MIRRORS="${DEFAULT_DOCKER_REGISTRY_MIRRORS:-https://docker.1ms.run https://docker.m.daocloud.io}"
 DOCKER_REGISTRY_MIRRORS_MODE="${DOCKER_REGISTRY_MIRRORS_MODE:-auto}"
+SCRIPT_MANAGED_DOCKER_REGISTRY_MIRRORS="${SCRIPT_MANAGED_DOCKER_REGISTRY_MIRRORS:-http://mirror.baidubce.com https://docker.1ms.run https://docker.m.daocloud.io https://docker.1panel.live https://registry.linkease.net:5443}"
 pkg_updated=0
 
 pkg_is_installed() {
@@ -148,13 +149,13 @@ resolve_registry_mirrors() {
         istore|istoreos)
             printf '%s\n' "http://mirror.baidubce.com"
             ;;
-        cn|china|default)
+        cn|china)
             printf '%s\n' "$DEFAULT_DOCKER_REGISTRY_MIRRORS"
             ;;
         kspeeder)
             printf '%s\n' "https://registry.linkease.net:5443"
             ;;
-        direct|foreign|global|proxy)
+        default|direct|foreign|global|proxy)
             printf '%s\n' "direct"
             ;;
         *)
@@ -171,6 +172,18 @@ is_bad_registry_mirror() {
             return 0
             ;;
     esac
+
+    return 1
+}
+
+is_script_managed_registry_mirror() {
+    mirror="$(normalize_registry_mirror "$1" 2>/dev/null || true)"
+    [ -n "$mirror" ] || return 1
+
+    for managed in $SCRIPT_MANAGED_DOCKER_REGISTRY_MIRRORS; do
+        managed="$(normalize_registry_mirror "$managed" 2>/dev/null || true)"
+        [ "$mirror" = "$managed" ] && return 0
+    done
 
     return 1
 }
@@ -227,6 +240,7 @@ ensure_docker_registry_mirrors() {
     uci -q show dockerd.globals >/dev/null 2>&1 || uci set dockerd.globals='globals'
 
     changed=0
+    existing="$(uci -q get dockerd.globals.registry_mirrors 2>/dev/null || true)"
 
     case "$mirrors" in
         ""|0|off|false|none|direct)
@@ -250,7 +264,30 @@ ensure_docker_registry_mirrors() {
                 return 0
             fi
 
-            log "Docker Hub 镜像加速未显式配置，保持当前 Docker 设置；如需清除旧 mirror，可设置 DOCKER_REGISTRY_MIRRORS=direct DOCKER_REGISTRY_MIRRORS_MODE=replace"
+            if [ "$mode" = "auto" ] && [ -z "$custom" ] && [ -n "$existing" ]; then
+                for mirror in $existing; do
+                    if is_script_managed_registry_mirror "$mirror"; then
+                        uci -q del_list "dockerd.globals.registry_mirrors=$mirror" && changed=1 || true
+                    fi
+                done
+
+                if [ "$changed" = "1" ]; then
+                    log "清除脚本曾写入的 Docker Hub 镜像加速，Arcane 改为走当前网络出口"
+                    uci commit dockerd
+                    init_script="$(docker_init_script 2>/dev/null || true)"
+                    if [ -n "$init_script" ]; then
+                        "$init_script" restart || true
+                        if ! wait_for_docker 30; then
+                            show_docker_diagnostics
+                            die "清除 Docker 镜像加速后服务未正常运行"
+                        fi
+                    fi
+                    show_docker_registry_mirrors
+                    return 0
+                fi
+            fi
+
+            log "Docker Hub 镜像加速未显式配置，保持当前 Docker 设置；如需清除所有旧 mirror，可设置 DOCKER_REGISTRY_MIRRORS=direct DOCKER_REGISTRY_MIRRORS_MODE=replace"
             show_docker_registry_mirrors
             return 0
             ;;
@@ -259,8 +296,6 @@ ensure_docker_registry_mirrors() {
     if [ "$mode" = "replace" ]; then
         uci -q delete dockerd.globals.registry_mirrors && changed=1 || true
     fi
-
-    existing="$(uci -q get dockerd.globals.registry_mirrors 2>/dev/null || true)"
 
     if [ "$mode" = "keep" ] && [ -n "$existing" ]; then
         log "保留已有 Docker 镜像加速配置"

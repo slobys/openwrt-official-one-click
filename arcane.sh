@@ -14,6 +14,9 @@ ARCANE_PUID="${ARCANE_PUID:-0}"
 ARCANE_PGID="${ARCANE_PGID:-0}"
 ARCANE_IMAGE="${ARCANE_IMAGE:-ghcr.io/getarcaneapp/manager:latest}"
 ARCANE_NETWORK_MODE="${ARCANE_NETWORK_MODE:-host}"
+ARCANE_DOCKER_IMAGE_PULL_TIMEOUT="${ARCANE_DOCKER_IMAGE_PULL_TIMEOUT:-${DOCKER_IMAGE_PULL_TIMEOUT:-}}"
+ARCANE_REGISTRY_TIMEOUT="${ARCANE_REGISTRY_TIMEOUT:-${REGISTRY_TIMEOUT:-}}"
+ARCANE_DOCKER_API_TIMEOUT="${ARCANE_DOCKER_API_TIMEOUT:-${DOCKER_API_TIMEOUT:-}}"
 DEFAULT_DOCKER_REGISTRY_MIRRORS="${DEFAULT_DOCKER_REGISTRY_MIRRORS:-https://docker.1ms.run https://docker.m.daocloud.io}"
 DOCKER_REGISTRY_MIRRORS_MODE="${DOCKER_REGISTRY_MIRRORS_MODE:-auto}"
 pkg_updated=0
@@ -525,11 +528,17 @@ write_arcane_env() {
     app_url="$(env_value ARCANE_APP_URL "$env_file" 2>/dev/null || true)"
     encryption_key="$(env_value ENCRYPTION_KEY "$env_file" 2>/dev/null || true)"
     jwt_secret="$(env_value JWT_SECRET "$env_file" 2>/dev/null || true)"
+    docker_image_pull_timeout="${ARCANE_DOCKER_IMAGE_PULL_TIMEOUT:-$(env_value DOCKER_IMAGE_PULL_TIMEOUT "$env_file" 2>/dev/null || true)}"
+    registry_timeout="${ARCANE_REGISTRY_TIMEOUT:-$(env_value REGISTRY_TIMEOUT "$env_file" 2>/dev/null || true)}"
+    docker_api_timeout="${ARCANE_DOCKER_API_TIMEOUT:-$(env_value DOCKER_API_TIMEOUT "$env_file" 2>/dev/null || true)}"
 
     [ -n "$app_url" ] || app_url="${ARCANE_APP_URL:-http://$(get_lan_ip):$ARCANE_PORT}"
     app_url="$(normalize_arcane_app_url "$app_url")"
     [ -n "$encryption_key" ] || encryption_key="$(random_hex_32)"
     [ -n "$jwt_secret" ] || jwt_secret="$(random_hex_32)"
+    [ -n "$docker_image_pull_timeout" ] || docker_image_pull_timeout="3600"
+    [ -n "$registry_timeout" ] || registry_timeout="300"
+    [ -n "$docker_api_timeout" ] || docker_api_timeout="300"
 
     cat > "$env_file" <<EOF
 ARCANE_PORT=$ARCANE_PORT
@@ -539,6 +548,9 @@ ARCANE_PUID=$ARCANE_PUID
 ARCANE_PGID=$ARCANE_PGID
 ENCRYPTION_KEY=$encryption_key
 JWT_SECRET=$jwt_secret
+DOCKER_IMAGE_PULL_TIMEOUT=$docker_image_pull_timeout
+REGISTRY_TIMEOUT=$registry_timeout
+DOCKER_API_TIMEOUT=$docker_api_timeout
 TZ=Asia/Shanghai
 EOF
 }
@@ -568,6 +580,9 @@ services:
       - PGID=\${ARCANE_PGID:-0}
       - ENCRYPTION_KEY=\${ENCRYPTION_KEY}
       - JWT_SECRET=\${JWT_SECRET}
+      - DOCKER_IMAGE_PULL_TIMEOUT=\${DOCKER_IMAGE_PULL_TIMEOUT:-3600}
+      - REGISTRY_TIMEOUT=\${REGISTRY_TIMEOUT:-300}
+      - DOCKER_API_TIMEOUT=\${DOCKER_API_TIMEOUT:-300}
       - TZ=\${TZ:-Asia/Shanghai}
     restart: unless-stopped
     healthcheck:
@@ -601,6 +616,9 @@ services:
       - PGID=\${ARCANE_PGID:-0}
       - ENCRYPTION_KEY=\${ENCRYPTION_KEY}
       - JWT_SECRET=\${JWT_SECRET}
+      - DOCKER_IMAGE_PULL_TIMEOUT=\${DOCKER_IMAGE_PULL_TIMEOUT:-3600}
+      - REGISTRY_TIMEOUT=\${REGISTRY_TIMEOUT:-300}
+      - DOCKER_API_TIMEOUT=\${DOCKER_API_TIMEOUT:-300}
       - TZ=\${TZ:-Asia/Shanghai}
     restart: unless-stopped
     healthcheck:

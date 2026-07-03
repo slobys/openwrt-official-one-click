@@ -15,6 +15,7 @@ ARCANE_PGID="${ARCANE_PGID:-0}"
 ARCANE_IMAGE="${ARCANE_IMAGE:-ghcr.io/getarcaneapp/manager:latest}"
 ARCANE_NETWORK_MODE="${ARCANE_NETWORK_MODE:-host}"
 DEFAULT_DOCKER_REGISTRY_MIRRORS="${DEFAULT_DOCKER_REGISTRY_MIRRORS:-https://docker.1panel.live https://docker.1ms.run https://docker.m.daocloud.io}"
+DOCKER_REGISTRY_MIRRORS_MODE="${DOCKER_REGISTRY_MIRRORS_MODE:-auto}"
 pkg_updated=0
 
 pkg_is_installed() {
@@ -137,6 +138,48 @@ normalize_registry_mirror() {
     esac
 }
 
+is_bad_registry_mirror() {
+    mirror="$1"
+
+    case "$mirror" in
+        *"<my-docker-mirror-host>"*|https://hub.docker.com|http://hub.docker.com|https://registry-1.docker.io|http://registry-1.docker.io)
+            return 0
+            ;;
+    esac
+
+    return 1
+}
+
+show_docker_registry_mirrors() {
+    command -v docker >/dev/null 2>&1 || return 0
+
+    info="$(docker info 2>/dev/null || true)"
+    [ -n "$info" ] || return 0
+
+    mirrors="$(
+        printf '%s\n' "$info" | awk '
+            /^ Registry Mirrors:/ {
+                in_mirrors = 1
+                next
+            }
+            in_mirrors && /^  [^ ]/ {
+                print $1
+                next
+            }
+            in_mirrors && !/^  / {
+                exit
+            }
+        '
+    )"
+
+    if [ -n "$mirrors" ]; then
+        log "当前 Docker Hub 镜像加速:"
+        printf '%s\n' "$mirrors" | sed 's/^/    /'
+    else
+        warn "Docker daemon 未显示 Registry Mirrors；Docker Hub 镜像会直连官方源"
+    fi
+}
+
 ensure_docker_registry_mirrors() {
     command -v uci >/dev/null 2>&1 || {
         warn "未检测到 uci，跳过 Docker 镜像加速配置"
@@ -149,6 +192,7 @@ ensure_docker_registry_mirrors() {
 
     custom="${DOCKER_REGISTRY_MIRRORS+x}"
     mirrors="${DOCKER_REGISTRY_MIRRORS:-$DEFAULT_DOCKER_REGISTRY_MIRRORS}"
+    mode="$DOCKER_REGISTRY_MIRRORS_MODE"
 
     case "$mirrors" in
         ""|0|off|false|none|direct)
@@ -157,14 +201,43 @@ ensure_docker_registry_mirrors() {
             ;;
     esac
 
-    if [ -z "$custom" ] && [ -n "$(uci -q get dockerd.globals.registry_mirrors 2>/dev/null || true)" ]; then
-        log "保留已有 Docker 镜像加速配置"
-        return 0
-    fi
+    case "$mode" in
+        auto|keep|append|replace) ;;
+        *) die "DOCKER_REGISTRY_MIRRORS_MODE 只支持 auto、keep、append、replace" ;;
+    esac
 
     uci -q show dockerd.globals >/dev/null 2>&1 || uci set dockerd.globals='globals'
 
     changed=0
+
+    if [ "$mode" = "replace" ]; then
+        uci -q delete dockerd.globals.registry_mirrors && changed=1 || true
+    fi
+
+    existing="$(uci -q get dockerd.globals.registry_mirrors 2>/dev/null || true)"
+
+    if [ "$mode" = "keep" ] && [ -n "$existing" ]; then
+        log "保留已有 Docker 镜像加速配置"
+        show_docker_registry_mirrors
+        return 0
+    fi
+
+    if [ "$mode" = "auto" ] && [ -z "$custom" ] && [ -n "$existing" ]; then
+        has_bad=0
+        for mirror in $existing; do
+            if is_bad_registry_mirror "$mirror"; then
+                uci -q del_list "dockerd.globals.registry_mirrors=$mirror" && changed=1 || true
+                has_bad=1
+            fi
+        done
+
+        if [ "$has_bad" = "0" ]; then
+            log "保留已有 Docker 镜像加速配置；如仍然很慢，可设置 DOCKER_REGISTRY_MIRRORS_MODE=replace 强制替换"
+            show_docker_registry_mirrors
+            return 0
+        fi
+    fi
+
     for mirror in $(printf '%s\n' "$mirrors" | tr ',' ' '); do
         mirror="$(normalize_registry_mirror "$mirror" 2>/dev/null || true)"
         [ -n "$mirror" ] || continue
@@ -176,6 +249,7 @@ ensure_docker_registry_mirrors() {
     done
 
     if [ "$changed" != "1" ]; then
+        show_docker_registry_mirrors
         return 0
     fi
 
@@ -190,6 +264,8 @@ ensure_docker_registry_mirrors() {
         show_docker_diagnostics
         die "Docker 镜像加速配置后服务未正常运行"
     fi
+
+    show_docker_registry_mirrors
 }
 
 firewall_zone_section() {

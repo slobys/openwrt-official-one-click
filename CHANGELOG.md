@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.8
+
+- 增加 Arcane Docker 管理面板一键安装入口：菜单新增选项 4，命令行新增 `--arcane`。
+- 新增 `arcane.sh`，自动安装 `dockerd` / `docker` / `docker-compose`，生成 `/opt/arcane/compose.yaml` 和密钥配置，并启动官方 `ghcr.io/getarcaneapp/manager:latest` 容器。
+- README 补充 Arcane 使用命令、默认访问地址、默认账号密码和 Docker 空间注意事项。
+
 ## 0.4.7
 
 - iStore 安装后改为明确重启 `rpcd` / `uhttpd` / `nginx`，并启动 `tasks` 服务，解决只清缓存后仍要重启系统才显示菜单的问题。

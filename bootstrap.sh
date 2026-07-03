@@ -90,18 +90,26 @@ mkdir -p "$CACHE_DIR"
 
 for file in common.sh menu.sh system-init.sh expand-overlay.sh istore.sh arcane.sh theme-argon.sh doctor.sh; do
     target="$CACHE_DIR/$file"
-    if [ ! -s "$target" ] || [ "${OPENWRT_EASY_FORCE_UPDATE:-0}" = "1" ]; then
-        log "下载: $file"
-        if ! download_script "$file" "$target"; then
-            if required_script "$file"; then
-                die "下载失败: $file"
-            fi
-            log "跳过可选脚本: $file"
-            rm -f "$target"
-            continue
-        fi
-        chmod +x "$target"
+    if [ "${OPENWRT_EASY_SKIP_UPDATE:-0}" = "1" ] && [ -s "$target" ]; then
+        continue
     fi
+
+    log "下载: $file"
+    if download_script "$file" "$target"; then
+        chmod +x "$target"
+        continue
+    fi
+
+    if [ -s "$target" ]; then
+        log "更新失败，继续使用本地缓存: $file"
+        continue
+    fi
+
+    if required_script "$file"; then
+        die "下载失败: $file"
+    fi
+    log "跳过可选脚本: $file"
+    rm -f "$target"
 done
 
 if [ ! -f "/usr/bin/$BIN_NAME" ]; then

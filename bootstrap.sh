@@ -89,6 +89,14 @@ fi
 mkdir -p "$CACHE_DIR"
 rm -f "$CACHE_DIR/kspeeder.sh"
 
+case "${1:-}" in
+    --arcane-uninstall)
+        if [ "${OPENWRT_EASY_FORCE_UPDATE:-0}" != "1" ] && [ -s "$CACHE_DIR/common.sh" ] && [ -s "$CACHE_DIR/menu.sh" ] && [ -s "$CACHE_DIR/arcane.sh" ]; then
+            exec sh "$CACHE_DIR/menu.sh" "$@"
+        fi
+        ;;
+esac
+
 for file in common.sh menu.sh system-init.sh expand-overlay.sh istore.sh arcane.sh theme-argon.sh doctor.sh; do
     target="$CACHE_DIR/$file"
     if [ "${OPENWRT_EASY_SKIP_UPDATE:-0}" = "1" ] && [ -s "$target" ]; then

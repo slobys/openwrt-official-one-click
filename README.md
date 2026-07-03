@@ -111,7 +111,7 @@ OPENWRT_EASY_FORCE_UPDATE=1 RAW_BASE=https://gitee.com/naiyou88/openwrt-official
 - Arcane 依赖 Docker，脚本会安装 `dockerd` / `docker` / `docker-compose` 并启动 `/etc/init.d/dockerd`。建议先完成 overlay 扩容，避免 Docker 镜像占满系统空间。
 - Arcane 官方容器镜像支持 `x86_64` / `arm64` / `armv7` / `riscv64`，其它架构会直接退出。
 - Arcane 默认访问地址是 `http://<LAN-IP>:3552`，也会添加到 LuCI「服务 -> Arcane」；默认账号 `arcane`，默认密码 `arcane-admin`，首次登录后请立即修改密码。
-- Arcane 卸载会移除 Arcane 管理面板容器和 LuCI 入口，默认保留 Docker、其它容器/项目、`/opt/arcane` 配置和数据；如需彻底删除 Arcane 配置和 volume，可执行 `ARCANE_UNINSTALL_DELETE_DATA=1 openwrt-easy --arcane-uninstall`。
+- Arcane 卸载会移除 Arcane 管理面板容器和 LuCI 入口，默认保留 Docker、其它容器/项目、`/opt/arcane` 配置和数据；`openwrt-easy --arcane-uninstall` 会优先使用本地缓存脚本执行，不会每次先下载；如需彻底删除 Arcane 配置和 volume，可执行 `ARCANE_UNINSTALL_DELETE_DATA=1 openwrt-easy --arcane-uninstall`。
 - Arcane 默认使用 Docker host 网络模式，避开 OpenWrt Docker 端口映射在防火墙/nft 兼容层下可能无法从 LAN 访问的问题；如需恢复端口映射，可设置 `ARCANE_NETWORK_MODE=bridge`。
 - Arcane 安装时会补齐 OpenWrt 防火墙 Docker zone 和 `lan -> docker` 转发，方便通过 Arcane 安装的普通 Compose 项目直接用 `http://<LAN-IP>:<映射端口>` 访问。
 - 通过 Arcane 安装 Docker 项目时，Arcane 会通过 `/var/run/docker.sock` 调用宿主机 Docker Engine；镜像实际由 OpenWrt 本机 `dockerd` 拉取，不是 Arcane 容器自己拉取。

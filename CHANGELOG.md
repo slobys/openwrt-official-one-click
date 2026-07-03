@@ -8,6 +8,7 @@
 - Arcane 安装时明确提示镜像拉取路径：通过 `/var/run/docker.sock` 调用宿主机 Docker Engine，实际由 OpenWrt 本机 `dockerd` 拉取镜像。
 - Arcane 默认清空 Docker registry mirror，让 `dockerd` 按 OpenWrt 本机当前网络出口直连官方 registry；如需保留旧 mirror，可设置 `DOCKER_REGISTRY_MIRRORS_MODE=keep`。
 - 新增可选 Docker daemon 代理配置：`DOCKER_DAEMON_PROXY=http://127.0.0.1:7890 openwrt-easy --arcane`，用于代理插件只提供本机 HTTP 代理、不代理 OpenWrt 本机透明流量的场景。
+- `openwrt-easy --arcane-uninstall` 优先使用本地缓存脚本执行，避免卸载这种本地操作每次都先刷新下载。
 
 ## 0.4.9
 

@@ -17,7 +17,6 @@ ARCANE_NETWORK_MODE="${ARCANE_NETWORK_MODE:-host}"
 ARCANE_DOCKER_IMAGE_PULL_TIMEOUT="${ARCANE_DOCKER_IMAGE_PULL_TIMEOUT:-${DOCKER_IMAGE_PULL_TIMEOUT:-}}"
 ARCANE_REGISTRY_TIMEOUT="${ARCANE_REGISTRY_TIMEOUT:-${REGISTRY_TIMEOUT:-}}"
 ARCANE_DOCKER_API_TIMEOUT="${ARCANE_DOCKER_API_TIMEOUT:-${DOCKER_API_TIMEOUT:-}}"
-DOCKER_DATA_ROOT="${DOCKER_DATA_ROOT:-}"
 DEFAULT_DOCKER_REGISTRY_MIRRORS="${DEFAULT_DOCKER_REGISTRY_MIRRORS:-https://docker.1ms.run https://docker.m.daocloud.io}"
 DOCKER_REGISTRY_MIRRORS_MODE="${DOCKER_REGISTRY_MIRRORS_MODE:-auto}"
 SCRIPT_MANAGED_DOCKER_REGISTRY_MIRRORS="${SCRIPT_MANAGED_DOCKER_REGISTRY_MIRRORS:-http://mirror.baidubce.com https://docker.1ms.run https://docker.m.daocloud.io https://docker.1panel.live https://registry.linkease.net:5443}"
@@ -216,78 +215,6 @@ show_docker_registry_mirrors() {
         printf '%s\n' "$mirrors" | sed 's/^/    /'
     else
         warn "Docker daemon 未显示 Registry Mirrors；Docker Hub 镜像会直连官方源"
-    fi
-}
-
-configure_docker_data_root() {
-    [ -n "$DOCKER_DATA_ROOT" ] || return 0
-
-    case "$DOCKER_DATA_ROOT" in
-        /*) ;;
-        *) die "DOCKER_DATA_ROOT 必须是绝对路径，例如 /mnt/sda1/docker" ;;
-    esac
-
-    command -v uci >/dev/null 2>&1 || die "未检测到 uci，无法配置 Docker 数据目录"
-    [ -f /etc/config/dockerd ] || die "未检测到 /etc/config/dockerd，无法配置 Docker 数据目录"
-
-    mkdir -p "$DOCKER_DATA_ROOT"
-    uci -q show dockerd.globals >/dev/null 2>&1 || uci set dockerd.globals='globals'
-
-    current="$(uci -q get dockerd.globals.data_root 2>/dev/null || true)"
-    [ "$current" = "$DOCKER_DATA_ROOT" ] && {
-        log "Docker 数据目录: $DOCKER_DATA_ROOT"
-        return 0
-    }
-
-    if [ -n "$current" ] && [ -d "$current" ] && [ "$(ls -A "$current" 2>/dev/null || true)" ]; then
-        warn "检测到旧 Docker 数据目录已有内容: $current"
-        warn "脚本会把后续 Docker 数据目录切到 $DOCKER_DATA_ROOT，但不会自动迁移旧镜像/容器；确认新目录正常后可手动清理旧目录。"
-    fi
-
-    init_script="$(docker_init_script 2>/dev/null || true)"
-    if [ -n "$init_script" ]; then
-        "$init_script" stop >/dev/null 2>&1 || true
-    fi
-
-    uci set "dockerd.globals.data_root=$DOCKER_DATA_ROOT"
-    uci commit dockerd
-    log "Docker 数据目录已设置为: $DOCKER_DATA_ROOT"
-}
-
-docker_root_dir() {
-    command -v docker >/dev/null 2>&1 || return 1
-
-    docker info --format '{{.DockerRootDir}}' 2>/dev/null && return 0
-    docker info 2>/dev/null | sed -n 's/^ Docker Root Dir: //p' | head -n 1
-}
-
-show_docker_storage_notice() {
-    root_dir="$(docker_root_dir 2>/dev/null || true)"
-    [ -n "$root_dir" ] || return 0
-
-    log "Docker 数据目录: $root_dir"
-    if command -v df >/dev/null 2>&1; then
-        df -h "$root_dir" 2>/dev/null | sed 's/^/    /' || true
-    fi
-
-    if command -v df >/dev/null 2>&1; then
-        set -- $(df -Pk "$root_dir" 2>/dev/null | awk 'NR==2 {print $2, $4}')
-        total_kb="${1:-0}"
-        avail_kb="${2:-0}"
-
-        if [ "$total_kb" -gt 0 ] && [ "$total_kb" -lt 20971520 ]; then
-            warn "Docker 所在分区总容量小于 20GB。Arcane 只是管理面板，真正占空间的是 Docker 镜像、容器层和数据卷；建议先扩容 overlay，或把 Docker 数据目录放到外置盘/大分区。"
-            warn "可在执行前设置：DOCKER_DATA_ROOT=/mnt/sda1/docker openwrt-easy --arcane"
-        elif [ "$avail_kb" -gt 0 ] && [ "$avail_kb" -lt 5242880 ]; then
-            warn "Docker 所在分区剩余空间小于 5GB，继续安装项目很容易拉镜像失败或把系统 overlay 写满。"
-        fi
-    fi
-
-    if command -v docker >/dev/null 2>&1; then
-        docker system df >/dev/null 2>&1 && {
-            log "Docker 空间占用概览:"
-            docker system df 2>/dev/null | sed 's/^/    /' || true
-        }
     fi
 }
 
@@ -907,7 +834,6 @@ fi
 ensure_pkg dockerd || die "安装 dockerd 失败，请先检查软件源和设备空间"
 ensure_pkg docker docker || die "安装 docker 客户端失败"
 ensure_pkg docker-compose || die "安装 docker-compose 失败"
-configure_docker_data_root
 
 log "启动 Docker 服务"
 command -v docker >/dev/null 2>&1 || die "docker 命令不可用"
@@ -915,7 +841,6 @@ if ! start_docker; then
     show_docker_diagnostics
     die "Docker 服务未正常运行，请根据上面的日志排查内核模块、空间或 dockerd 配置"
 fi
-show_docker_storage_notice
 ensure_docker_registry_mirrors
 ensure_docker_lan_firewall
 

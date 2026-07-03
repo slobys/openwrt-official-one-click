@@ -978,6 +978,11 @@ uninstall_arcane() {
             log "删除 Arcane Docker volume"
             docker volume rm arcane_arcane-data >/dev/null 2>&1 || true
         fi
+
+        if [ "${ARCANE_UNINSTALL_DELETE_IMAGE:-${ARCANE_UNINSTALL_DELETE_DATA:-0}}" = "1" ]; then
+            log "删除 Arcane 镜像缓存: $ARCANE_IMAGE"
+            docker image rm "$ARCANE_IMAGE" >/dev/null 2>&1 || true
+        fi
     else
         warn "未检测到 docker 命令，跳过容器移除"
     fi
@@ -990,7 +995,7 @@ uninstall_arcane() {
         rm -rf "$ARCANE_DIR"
     else
         log "保留 Arcane 配置目录: $ARCANE_DIR"
-        log "如需彻底删除数据，可执行: ARCANE_UNINSTALL_DELETE_DATA=1 openwrt-easy --arcane-uninstall"
+        log "如需彻底删除配置、volume 和镜像缓存，可执行: ARCANE_UNINSTALL_DELETE_DATA=1 openwrt-easy --arcane-uninstall"
     fi
 
     log "Arcane 卸载完成"

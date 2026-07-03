@@ -5,6 +5,9 @@
 - 菜单移除 KSpeeder 安装入口，`bootstrap.sh` 不再下载 `kspeeder.sh`，并会清理设备上旧缓存的 `kspeeder.sh`；README 移除 KSpeeder 用法说明。
 - 菜单新增 Arcane 卸载入口，命令行新增 `openwrt-easy --arcane-uninstall`；卸载默认只移除 Arcane 管理面板容器和 LuCI 入口，保留 Docker、其它容器/项目以及 `/opt/arcane` 数据。
 - 保留一个兼容空壳 `kspeeder.sh`，避免旧版 `/usr/bin/openwrt-easy` 启动器继续请求该文件时报 404；新版 bootstrap 会自动覆盖 `/usr/bin/openwrt-easy` 本体，减少旧下载列表残留。
+- Arcane 安装时明确提示镜像拉取路径：通过 `/var/run/docker.sock` 调用宿主机 Docker Engine，实际由 OpenWrt 本机 `dockerd` 拉取镜像。
+- Arcane 默认清空 Docker registry mirror，让 `dockerd` 按 OpenWrt 本机当前网络出口直连官方 registry；如需保留旧 mirror，可设置 `DOCKER_REGISTRY_MIRRORS_MODE=keep`。
+- 新增可选 Docker daemon 代理配置：`DOCKER_DAEMON_PROXY=http://127.0.0.1:7890 openwrt-easy --arcane`，用于代理插件只提供本机 HTTP 代理、不代理 OpenWrt 本机透明流量的场景。
 
 ## 0.4.9
 

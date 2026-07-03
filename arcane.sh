@@ -20,6 +20,10 @@ ARCANE_DOCKER_API_TIMEOUT="${ARCANE_DOCKER_API_TIMEOUT:-${DOCKER_API_TIMEOUT:-}}
 DEFAULT_DOCKER_REGISTRY_MIRRORS="${DEFAULT_DOCKER_REGISTRY_MIRRORS:-https://docker.1ms.run https://docker.m.daocloud.io}"
 DOCKER_REGISTRY_MIRRORS_MODE="${DOCKER_REGISTRY_MIRRORS_MODE:-auto}"
 SCRIPT_MANAGED_DOCKER_REGISTRY_MIRRORS="${SCRIPT_MANAGED_DOCKER_REGISTRY_MIRRORS:-http://mirror.baidubce.com https://docker.1ms.run https://docker.m.daocloud.io https://docker.1panel.live https://registry.linkease.net:5443}"
+DOCKER_DAEMON_PROXY="${DOCKER_DAEMON_PROXY:-}"
+DOCKER_DAEMON_HTTP_PROXY="${DOCKER_DAEMON_HTTP_PROXY:-${DOCKER_HTTP_PROXY:-}}"
+DOCKER_DAEMON_HTTPS_PROXY="${DOCKER_DAEMON_HTTPS_PROXY:-${DOCKER_HTTPS_PROXY:-}}"
+DOCKER_DAEMON_NO_PROXY="${DOCKER_DAEMON_NO_PROXY:-${DOCKER_NO_PROXY:-localhost,127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,.lan}}"
 pkg_updated=0
 
 pkg_is_installed() {
@@ -241,6 +245,12 @@ ensure_docker_registry_mirrors() {
 
     case "$mirrors" in
         ""|0|off|false|none|direct)
+            if [ "$mode" = "keep" ]; then
+                log "保留当前 Docker registry 设置"
+                show_docker_registry_mirrors
+                return 0
+            fi
+
             if [ "$mode" = "replace" ]; then
                 uci -q delete dockerd.globals.registry_mirrors && changed=1 || true
                 if [ "$changed" = "1" ]; then
@@ -262,14 +272,9 @@ ensure_docker_registry_mirrors() {
             fi
 
             if [ "$mode" = "auto" ] && [ -z "$custom" ] && [ -n "$existing" ]; then
-                for mirror in $existing; do
-                    if is_script_managed_registry_mirror "$mirror"; then
-                        uci -q del_list "dockerd.globals.registry_mirrors=$mirror" && changed=1 || true
-                    fi
-                done
-
+                uci -q delete dockerd.globals.registry_mirrors && changed=1 || true
                 if [ "$changed" = "1" ]; then
-                    log "清除脚本曾写入的 Docker Hub 镜像加速，Arcane 改为走当前网络出口"
+                    log "清除 Docker registry mirror，Arcane 部署项目时让 dockerd 走当前正常网络出口"
                     uci commit dockerd
                     init_script="$(docker_init_script 2>/dev/null || true)"
                     if [ -n "$init_script" ]; then
@@ -284,7 +289,7 @@ ensure_docker_registry_mirrors() {
                 fi
             fi
 
-            log "Docker Hub 镜像加速未显式配置，保持当前 Docker 设置；如需清除所有旧 mirror，可设置 DOCKER_REGISTRY_MIRRORS=direct DOCKER_REGISTRY_MIRRORS_MODE=replace"
+            log "Docker registry mirror 未配置；Arcane 部署项目会由宿主机 dockerd 直连官方 registry"
             show_docker_registry_mirrors
             return 0
             ;;
@@ -344,6 +349,103 @@ ensure_docker_registry_mirrors() {
     fi
 
     show_docker_registry_mirrors
+}
+
+show_docker_proxy_settings() {
+    command -v docker >/dev/null 2>&1 || return 0
+
+    info="$(docker info 2>/dev/null || true)"
+    [ -n "$info" ] || return 0
+
+    proxy_lines="$(printf '%s\n' "$info" | grep -E '^[[:space:]]*(HTTP Proxy|HTTPS Proxy|No Proxy):' || true)"
+    if [ -n "$proxy_lines" ]; then
+        log "当前 Docker daemon 代理:"
+        printf '%s\n' "$proxy_lines" | sed 's/^/    /'
+    else
+        log "Docker daemon 未显示 HTTP/HTTPS 代理；镜像拉取将按 OpenWrt 本机默认路由/透明代理出网"
+    fi
+}
+
+configure_docker_daemon_proxy() {
+    command -v uci >/dev/null 2>&1 || {
+        warn "未检测到 uci，跳过 Docker daemon 代理配置"
+        return 0
+    }
+    [ -f /etc/config/dockerd ] || {
+        warn "未检测到 /etc/config/dockerd，跳过 Docker daemon 代理配置"
+        return 0
+    }
+
+    if [ -n "$DOCKER_DAEMON_PROXY" ]; then
+        case "$DOCKER_DAEMON_PROXY" in
+            direct|none|off|0|false)
+                DOCKER_DAEMON_HTTP_PROXY=""
+                DOCKER_DAEMON_HTTPS_PROXY=""
+                ;;
+            http://*|https://*)
+                [ -n "$DOCKER_DAEMON_HTTP_PROXY" ] || DOCKER_DAEMON_HTTP_PROXY="$DOCKER_DAEMON_PROXY"
+                [ -n "$DOCKER_DAEMON_HTTPS_PROXY" ] || DOCKER_DAEMON_HTTPS_PROXY="$DOCKER_DAEMON_PROXY"
+                ;;
+            *)
+                die "DOCKER_DAEMON_PROXY 必须是 http(s):// 地址，或 direct/none/off"
+                ;;
+        esac
+    fi
+
+    changed=0
+    if [ -n "$DOCKER_DAEMON_HTTP_PROXY" ] || [ -n "$DOCKER_DAEMON_HTTPS_PROXY" ]; then
+        uci -q show dockerd.proxies >/dev/null 2>&1 || uci set dockerd.proxies='proxies'
+
+        if [ -n "$DOCKER_DAEMON_HTTP_PROXY" ]; then
+            [ "$(uci -q get dockerd.proxies.http_proxy 2>/dev/null || true)" = "$DOCKER_DAEMON_HTTP_PROXY" ] || {
+                uci set "dockerd.proxies.http_proxy=$DOCKER_DAEMON_HTTP_PROXY"
+                changed=1
+            }
+        fi
+
+        if [ -n "$DOCKER_DAEMON_HTTPS_PROXY" ]; then
+            [ "$(uci -q get dockerd.proxies.https_proxy 2>/dev/null || true)" = "$DOCKER_DAEMON_HTTPS_PROXY" ] || {
+                uci set "dockerd.proxies.https_proxy=$DOCKER_DAEMON_HTTPS_PROXY"
+                changed=1
+            }
+        fi
+
+        if [ -n "$DOCKER_DAEMON_NO_PROXY" ]; then
+            [ "$(uci -q get dockerd.proxies.no_proxy 2>/dev/null || true)" = "$DOCKER_DAEMON_NO_PROXY" ] || {
+                uci set "dockerd.proxies.no_proxy=$DOCKER_DAEMON_NO_PROXY"
+                changed=1
+            }
+        fi
+
+        log "配置 Docker daemon 代理，用于 dockerd 拉取镜像"
+    elif [ -n "$DOCKER_DAEMON_PROXY" ]; then
+        uci -q delete dockerd.proxies.http_proxy && changed=1 || true
+        uci -q delete dockerd.proxies.https_proxy && changed=1 || true
+        uci -q delete dockerd.proxies.no_proxy && changed=1 || true
+        log "清除 Docker daemon 代理，改为按 OpenWrt 本机默认网络出网"
+    else
+        show_docker_proxy_settings
+        return 0
+    fi
+
+    if [ "$changed" = "1" ]; then
+        uci commit dockerd
+        init_script="$(docker_init_script 2>/dev/null || true)"
+        if [ -n "$init_script" ]; then
+            "$init_script" restart || true
+            if ! wait_for_docker 30; then
+                show_docker_diagnostics
+                die "Docker daemon 代理配置后服务未正常运行"
+            fi
+        fi
+    fi
+
+    show_docker_proxy_settings
+}
+
+show_arcane_pull_path_notice() {
+    log "Arcane 部署项目时通过 /var/run/docker.sock 调用宿主机 Docker Engine"
+    log "镜像实际由 OpenWrt 本机 dockerd 拉取，会走 Docker daemon 的 registry/proxy 配置和本机默认网络出口"
 }
 
 firewall_zone_section() {
@@ -925,6 +1027,8 @@ if ! start_docker; then
     show_docker_diagnostics
     die "Docker 服务未正常运行，请根据上面的日志排查内核模块、空间或 dockerd 配置"
 fi
+show_arcane_pull_path_notice
+configure_docker_daemon_proxy
 ensure_docker_registry_mirrors
 ensure_docker_lan_firewall
 

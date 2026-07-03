@@ -10,6 +10,7 @@
 - 新增可选 Docker daemon 代理配置：`DOCKER_DAEMON_PROXY=http://127.0.0.1:7890 openwrt-easy --arcane`，用于代理插件只提供本机 HTTP 代理、不代理 OpenWrt 本机透明流量的场景。
 - `openwrt-easy --arcane-uninstall` 优先使用本地缓存脚本执行，避免卸载这种本地操作每次都先刷新下载。
 - `ARCANE_UNINSTALL_DELETE_DATA=1 openwrt-easy --arcane-uninstall` 现在会同时删除 Arcane 镜像缓存；也可单独用 `ARCANE_UNINSTALL_DELETE_IMAGE=1` 删除镜像缓存。
+- Arcane 卸载流程会在菜单内询问是否彻底删除配置、volume 和镜像缓存，避免菜单 5 普通卸载后还要再手动输入环境变量命令。
 
 ## 0.4.9
 

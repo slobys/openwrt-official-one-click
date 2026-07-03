@@ -950,17 +950,34 @@ compose_down() {
 }
 
 uninstall_arcane() {
+    delete_data="${ARCANE_UNINSTALL_DELETE_DATA:-}"
+
     echo "================================================"
     echo " Arcane 卸载"
     echo "================================================"
     echo
     echo "将移除: Arcane 管理面板容器、Arcane LuCI 入口。"
-    echo "默认保留: Docker、其它容器/项目、/opt/arcane 配置和数据。"
+    echo "不会卸载 Docker，也不会删除其它容器/项目。"
     echo
     printf "确认卸载 Arcane 请输入 yes: "
     read CONFIRM
     CONFIRM="$(echo "$CONFIRM" | tr 'a-z' 'A-Z')"
     [ "$CONFIRM" = "YES" ] || die "已取消"
+
+    if [ -z "$delete_data" ]; then
+        echo
+        echo "是否彻底删除 Arcane 配置、volume 和镜像缓存？"
+        echo "  yes: 删除 /opt/arcane、arcane_arcane-data、$ARCANE_IMAGE"
+        echo "  no : 只删除 Arcane 容器和 LuCI 入口，保留数据和镜像缓存"
+        printf "请输入 yes 或 no [默认 no]: "
+        read DELETE_CONFIRM
+        DELETE_CONFIRM="$(echo "$DELETE_CONFIRM" | tr 'a-z' 'A-Z')"
+        if [ "$DELETE_CONFIRM" = "YES" ]; then
+            delete_data="1"
+        else
+            delete_data="0"
+        fi
+    fi
 
     if command -v docker >/dev/null 2>&1; then
         if ! docker info >/dev/null 2>&1; then
@@ -974,12 +991,12 @@ uninstall_arcane() {
             warn "Docker 当前不可用，跳过容器移除；LuCI 入口仍会被移除"
         fi
 
-        if [ "${ARCANE_UNINSTALL_DELETE_DATA:-0}" = "1" ]; then
+        if [ "$delete_data" = "1" ]; then
             log "删除 Arcane Docker volume"
             docker volume rm arcane_arcane-data >/dev/null 2>&1 || true
         fi
 
-        if [ "${ARCANE_UNINSTALL_DELETE_IMAGE:-${ARCANE_UNINSTALL_DELETE_DATA:-0}}" = "1" ]; then
+        if [ "${ARCANE_UNINSTALL_DELETE_IMAGE:-$delete_data}" = "1" ]; then
             log "删除 Arcane 镜像缓存: $ARCANE_IMAGE"
             docker image rm "$ARCANE_IMAGE" >/dev/null 2>&1 || true
         fi
@@ -990,7 +1007,7 @@ uninstall_arcane() {
     log "移除 Arcane LuCI 入口"
     remove_arcane_luci_entry
 
-    if [ "${ARCANE_UNINSTALL_DELETE_DATA:-0}" = "1" ]; then
+    if [ "$delete_data" = "1" ]; then
         log "删除 Arcane 配置目录: $ARCANE_DIR"
         rm -rf "$ARCANE_DIR"
     else

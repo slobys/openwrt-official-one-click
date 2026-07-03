@@ -113,8 +113,6 @@ for file in common.sh menu.sh system-init.sh expand-overlay.sh istore.sh arcane.
     rm -f "$target"
 done
 
-if [ ! -f "/usr/bin/$BIN_NAME" ]; then
-    cp "$0" "/usr/bin/$BIN_NAME" 2>/dev/null && chmod +x "/usr/bin/$BIN_NAME" || true
-fi
+cp "$0" "/usr/bin/$BIN_NAME" 2>/dev/null && chmod +x "/usr/bin/$BIN_NAME" || true
 
 exec sh "$CACHE_DIR/menu.sh" "$@"

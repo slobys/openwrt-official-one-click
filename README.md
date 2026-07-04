@@ -42,6 +42,8 @@ sh menu.sh
 openwrt-easy --init
 openwrt-easy --expand-overlay
 openwrt-easy --istore
+openwrt-easy --docker
+openwrt-easy --docker-uninstall
 openwrt-easy --arcane
 openwrt-easy --arcane-uninstall
 openwrt-easy --argon
@@ -66,11 +68,21 @@ OPENWRT_EASY_FORCE_UPDATE=1 RAW_BASE=https://gitee.com/naiyou88/openwrt-official
 1. 基础初始化（时区 / 中文界面 / SFTP / 常用下载工具）
 2. 自定义 overlay 扩容
 3. 安装 / 更新 iStore 软件中心
-4. 一键安装 / 更新 Arcane（含 LuCI 入口）
-5. 卸载 Arcane（保留 Docker 和其它容器）
-6. 安装 Argon 主题
-7. 查看系统信息
+4. Docker / Arcane 管理
+5. 安装 Argon 主题
+6. 查看系统信息
 0. 退出
+```
+
+Docker / Arcane 二级菜单：
+
+```text
+1. 安装 / 更新官方 OpenWrt Docker（含 LuCI Dockerman）
+2. 一键安装 / 更新 Arcane（含 LuCI 入口）
+3. 卸载 Arcane（保留 Docker 和其它容器）
+4. 卸载 Docker（会停止容器，默认保留数据）
+5. 查看 Docker 状态
+0. 返回上级菜单
 ```
 
 ## 这篇教程里适合一键化的部分
@@ -78,6 +90,7 @@ OPENWRT_EASY_FORCE_UPDATE=1 RAW_BASE=https://gitee.com/naiyou88/openwrt-official
 - 基础初始化：设置 `Asia/Shanghai` 时区，安装 SFTP、中文语言包、常用下载工具。
 - overlay 扩容：检测 overlayfs、选择磁盘、创建 ext4 分区、写入 fstab。
 - iStore 软件中心：优先使用 iStore 仓库直装，失败时改用官方 `istore-reinstall.run`，只允许 `x86_64` 和 `arm64` 设备执行。
+- 官方 Docker：使用当前 OpenWrt 官方软件源安装 `dockerd` / `docker` / `docker-compose` / `luci-app-dockerman`，不混用 iStoreOS 固件源。
 - Arcane Docker 管理面板：安装 Docker / Compose，写入 `/opt/arcane/compose.yaml`，启动 `ghcr.io/getarcaneapp/manager:latest`，添加 LuCI「服务 -> Arcane」入口，并支持卸载 Arcane 管理面板。
 - Argon 主题：下载并安装教程里的主题 APK。
 
@@ -96,6 +109,7 @@ OPENWRT_EASY_FORCE_UPDATE=1 RAW_BASE=https://gitee.com/naiyou88/openwrt-official
 | `system-init.sh` | 时区、中文界面、SFTP、常用工具 |
 | `expand-overlay.sh` | overlay 扩容 |
 | `istore.sh` | 安装 / 更新 iStore 软件中心 |
+| `docker.sh` | 安装 / 卸载官方 OpenWrt Docker 和 LuCI Dockerman |
 | `arcane.sh` | 安装 / 更新 / 卸载 Arcane Docker 管理面板 |
 | `theme-argon.sh` | Argon 主题安装 |
 | `doctor.sh` | 查看系统、架构、空间信息 |
@@ -108,6 +122,8 @@ OPENWRT_EASY_FORCE_UPDATE=1 RAW_BASE=https://gitee.com/naiyou88/openwrt-official
 - iStore 安装会先补 `curl` / `ca-bundle`，再从 `istore.linkease.com` / `istore.istoreos.com` / `repo.istoreos.com` 仓库直装，避开 GitHub 官方脚本超时。
 - iStore 安装完成后会刷新 LuCI 菜单缓存、重启 Web 相关服务并启动 `tasks`，让软件中心尽量不重启系统就出现在菜单里。
 - iStore 官方安装脚本只支持 `x86_64` 和 `arm64` 设备，其它架构会直接退出。
+- 官方 OpenWrt 上不建议混用 iStoreOS 固件的软件源来安装“iStoreOS 版 Docker”；脚本的 Docker 入口只安装当前系统官方源里的 Docker、Compose 和 LuCI Dockerman。
+- Docker 卸载会停止 Docker 服务并移除 Docker / Dockerd / Compose / LuCI Dockerman 包，默认保留 `/opt/docker` 和 `/var/lib/docker` 数据目录；如需删除数据可用 `DOCKER_UNINSTALL_DELETE_DATA=1 openwrt-easy --docker-uninstall`。
 - Arcane 依赖 Docker，脚本会安装 `dockerd` / `docker` / `docker-compose` 并启动 `/etc/init.d/dockerd`。建议先完成 overlay 扩容，避免 Docker 镜像占满系统空间。
 - Arcane 官方容器镜像支持 `x86_64` / `arm64` / `armv7` / `riscv64`，其它架构会直接退出。
 - Arcane 默认访问地址是 `http://<LAN-IP>:3552`，也会添加到 LuCI「服务 -> Arcane」；默认账号 `arcane`，默认密码 `arcane-admin`，首次登录后请立即修改密码。

@@ -123,7 +123,7 @@ Docker / Arcane 二级菜单：
 - iStore 安装完成后会刷新 LuCI 菜单缓存、重启 Web 相关服务并启动 `tasks`，让软件中心尽量不重启系统就出现在菜单里。
 - iStore 官方安装脚本只支持 `x86_64` 和 `arm64` 设备，其它架构会直接退出。
 - 官方 OpenWrt 上不建议混用 iStoreOS 固件的软件源来安装“iStoreOS 版 Docker”；脚本的 Docker 入口只安装当前系统官方源里的 Docker、Compose 和 LuCI Dockerman，并把 Dockerman 从 LuCI「服务」提升到左侧一级「Docker」。
-- Docker 卸载会停止 Docker 服务并移除 Docker / Dockerd / Compose / LuCI Dockerman 包，默认保留 `/opt/docker` 和 `/var/lib/docker` 数据目录；如需删除数据可用 `DOCKER_UNINSTALL_DELETE_DATA=1 openwrt-easy --docker-uninstall`。
+- Docker 卸载会停止 Docker 服务并移除 Docker / Dockerd / Compose / LuCI Dockerman 包，菜单内会询问是否同时删除 `/opt/docker` 和 `/var/lib/docker` 数据目录；也可用 `DOCKER_UNINSTALL_DELETE_DATA=1 openwrt-easy --docker-uninstall` 跳过询问并直接删除数据。
 - Arcane 依赖 Docker，脚本会安装 `dockerd` / `docker` / `docker-compose` 并启动 `/etc/init.d/dockerd`。建议先完成 overlay 扩容，避免 Docker 镜像占满系统空间。
 - Arcane 官方容器镜像支持 `x86_64` / `arm64` / `armv7` / `riscv64`，其它架构会直接退出。
 - Arcane 默认访问地址是 `http://<LAN-IP>:3552`，也会添加到 LuCI「Docker -> Arcane」；默认账号 `arcane`，默认密码 `arcane-admin`，首次登录后请立即修改密码。

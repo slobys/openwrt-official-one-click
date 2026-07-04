@@ -157,8 +157,32 @@ EOF
     [ "$answer" = "yes" ]
 }
 
+confirm_docker_delete_data() {
+    delete_data="${DOCKER_UNINSTALL_DELETE_DATA:-}"
+
+    if [ -z "$delete_data" ] && [ "${DOCKER_UNINSTALL_CONFIRM:-0}" != "1" ]; then
+        cat <<'EOF'
+
+是否彻底删除 Docker 数据目录和已有镜像/容器数据？
+  yes: 删除 /opt/docker 和 /var/lib/docker
+  no : 只卸载 Docker 程序，保留数据目录
+请输入 yes 或 no [默认 no]:
+EOF
+        read delete_answer || delete_answer=""
+        if [ "$delete_answer" = "yes" ]; then
+            delete_data="1"
+        else
+            delete_data="0"
+        fi
+    fi
+
+    [ "$delete_data" = "1" ]
+}
+
 uninstall_official_docker() {
     confirm_docker_uninstall || die "已取消卸载 Docker"
+    delete_docker_data=0
+    confirm_docker_delete_data && delete_docker_data=1
 
     init_script="$(docker_init_script 2>/dev/null || true)"
     if [ -n "$init_script" ]; then
@@ -176,11 +200,11 @@ uninstall_official_docker() {
             ;;
     esac
 
-    if [ "${DOCKER_UNINSTALL_DELETE_DATA:-0}" = "1" ]; then
+    if [ "$delete_docker_data" = "1" ]; then
         warn "删除 Docker 数据目录: /opt/docker /var/lib/docker"
         rm -rf /opt/docker /var/lib/docker
     else
-        log "已保留 Docker 数据目录；如需删除可执行: DOCKER_UNINSTALL_DELETE_DATA=1 openwrt-easy --docker-uninstall"
+        log "已保留 Docker 数据目录: /opt/docker /var/lib/docker"
     fi
 
     remove_luci_docker_parent

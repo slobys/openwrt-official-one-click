@@ -140,6 +140,25 @@ write_docker_detach_helper() {
 
 changed_network=0
 changed_firewall=0
+luci_refresh_needed=0
+
+refresh_luci_state() {
+    rm -rf /tmp/luci-* /tmp/.luci* /var/run/luci-indexcache 2>/dev/null || true
+    rm -f /tmp/luci-indexcache.* 2>/dev/null || true
+    rm -rf /tmp/luci-modulecache 2>/dev/null || true
+
+    if [ -x /etc/init.d/rpcd ]; then
+        /etc/init.d/rpcd restart >/dev/null 2>&1 || true
+    fi
+
+    if [ -x /etc/init.d/uhttpd ]; then
+        /etc/init.d/uhttpd restart >/dev/null 2>&1 || true
+    fi
+
+    rm -rf /tmp/luci-* /tmp/.luci* /var/run/luci-indexcache 2>/dev/null || true
+    rm -f /tmp/luci-indexcache.* 2>/dev/null || true
+    rm -rf /tmp/luci-modulecache 2>/dev/null || true
+}
 
 uci_list_has() {
     key="$1"
@@ -265,14 +284,27 @@ dedupe_docker_forwardings
 if [ "$changed_network" = "1" ]; then
     uci commit network
     printf '%s\n' "==> 已移除 OpenWrt UCI 网络接口 docker"
+    luci_refresh_needed=1
+fi
+
+if uci -q changes network 2>/dev/null | grep -q 'network\.docker'; then
+    uci -q revert network.docker >/dev/null 2>&1 || true
+    luci_refresh_needed=1
+else
+    uci -q revert network.docker >/dev/null 2>&1 || true
 fi
 
 if [ "$changed_firewall" = "1" ]; then
     uci commit firewall
     printf '%s\n' "==> 已规范 Docker 防火墙 zone，改为直接绑定 docker0"
+    luci_refresh_needed=1
     if [ -x /etc/init.d/firewall ]; then
         /etc/init.d/firewall restart >/dev/null 2>&1 || /etc/init.d/firewall reload >/dev/null 2>&1 || true
     fi
+fi
+
+if [ "$luci_refresh_needed" = "1" ]; then
+    refresh_luci_state
 fi
 EOF
 

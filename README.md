@@ -125,13 +125,14 @@ Docker / Arcane 二级菜单：
 - 官方 OpenWrt 上不建议混用 iStoreOS 固件的软件源来安装“iStoreOS 版 Docker”；脚本的 Docker 入口只安装当前系统官方源里的 Docker、Compose 和 LuCI Dockerman，并把 Dockerman 从 LuCI「服务」提升到左侧一级「Docker」，菜单名称也统一为「Docker」，排序在「iStore」和「服务」之间。
 - Docker 菜单迁移会同步修正 Dockerman 前端资源里的内部跳转路径，避免页面已经放到「Docker」一级菜单后，按钮和卡片仍跳回旧的 `admin/services/dockerman` 路径。
 - Docker 菜单迁移还会写入一组隐藏兼容路由，让旧的 `admin/services/dockerman/container_new` 等缓存 URL 自动指向新的 `admin/docker/...` 路径。
+- Docker 安装/更新后会删除 OpenWrt UCI 里的 `docker` 网络接口配置，只保留 Docker 自己运行时创建的 `docker0` bridge，并把防火墙 docker zone 直接绑定到 `docker0` 设备，避免重启后多出一个 LuCI「接口」并干扰代理分流。
 - Docker 卸载会停止 Docker 服务并移除 Docker / Dockerd / Compose / LuCI Dockerman 包，菜单内会询问是否同时删除 `/opt/docker` 和 `/var/lib/docker` 数据目录；也可用 `DOCKER_UNINSTALL_DELETE_DATA=1 openwrt-easy --docker-uninstall` 跳过询问并直接删除数据。
 - Arcane 依赖 Docker，脚本会安装 `dockerd` / `docker` / `docker-compose` 并启动 `/etc/init.d/dockerd`。建议先完成 overlay 扩容，避免 Docker 镜像占满系统空间。
 - Arcane 官方容器镜像支持 `x86_64` / `arm64` / `armv7` / `riscv64`，其它架构会直接退出。
 - Arcane 默认访问地址是 `http://<LAN-IP>:3552`，也会添加到 LuCI 左侧一级「Arcane」；默认账号 `arcane`，默认密码 `arcane-admin`，首次登录后请立即修改密码。
 - Arcane 卸载会移除 Arcane 管理面板容器和 LuCI 入口，不会卸载 Docker，也不会删除其它容器/项目；菜单 5 会询问是否同时删除 `/opt/arcane`、`arcane_arcane-data` volume 和 Arcane 镜像缓存。`openwrt-easy --arcane-uninstall` 会优先使用本地缓存脚本执行，不会每次先下载；也可用 `ARCANE_UNINSTALL_DELETE_DATA=1 openwrt-easy --arcane-uninstall` 跳过询问并直接彻底删除。
 - Arcane 默认使用 Docker host 网络模式，避开 OpenWrt Docker 端口映射在防火墙/nft 兼容层下可能无法从 LAN 访问的问题；如需恢复端口映射，可设置 `ARCANE_NETWORK_MODE=bridge`。
-- Arcane 安装时会补齐 OpenWrt 防火墙 Docker zone 和 `lan -> docker` 转发，方便通过 Arcane 安装的普通 Compose 项目直接用 `http://<LAN-IP>:<映射端口>` 访问。
+- Arcane 安装时会补齐 OpenWrt 防火墙 Docker zone 和 `lan -> docker` 转发，方便通过 Arcane 安装的普通 Compose 项目直接用 `http://<LAN-IP>:<映射端口>` 访问；该 zone 绑定 `docker0` 设备和 Docker 子网，不再依赖 OpenWrt 的 `network.docker` 接口。
 - 通过 Arcane 安装 Docker 项目时，Arcane 会通过 `/var/run/docker.sock` 调用宿主机 Docker Engine；镜像实际由 OpenWrt 本机 `dockerd` 拉取，不是 Arcane 容器自己拉取。
 - Arcane 默认清空 Docker registry mirror，让 `dockerd` 直连 Docker Hub / GHCR / LSCR / Quay 等官方 registry，按 OpenWrt 本机当前科学上网出口走，避免已有国外出口时反而绕到国内镜像源；如果你明确需要 mirror，可通过 `DOCKER_REGISTRY_MIRRORS="https://mirror1 https://mirror2"` 自定义，设置 `DOCKER_REGISTRY_MIRRORS_MODE=replace` 强制替换旧 mirror。预设值：`DOCKER_REGISTRY_MIRRORS=direct|foreign|global|proxy` 表示直连官方 registry；`DOCKER_REGISTRY_MIRRORS=istore` 使用 iStoreOS 旧配置中常见的 `http://mirror.baidubce.com`，`DOCKER_REGISTRY_MIRRORS=cn` 使用脚本内置国内候选。若你确实想保留已有 mirror，可设置 `DOCKER_REGISTRY_MIRRORS_MODE=keep`。
 - 如果你的代理插件没有代理 OpenWrt 本机透明流量，但提供本机 HTTP 代理端口，可显式配置 Docker daemon 拉镜像代理，例如：`DOCKER_DAEMON_PROXY=http://127.0.0.1:7890 openwrt-easy --arcane`；清除代理可用 `DOCKER_DAEMON_PROXY=direct openwrt-easy --arcane`。

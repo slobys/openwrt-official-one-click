@@ -116,6 +116,71 @@ reload_luci_menu() {
     refresh_luci
 }
 
+common_uci_list_has() {
+    key="$1"
+    value="$2"
+
+    current="$(uci -q get "$key" 2>/dev/null || true)"
+    for item in $current; do
+        [ "$item" = "$value" ] && return 0
+    done
+
+    return 1
+}
+
+detach_docker_from_openwrt_network() {
+    command -v uci >/dev/null 2>&1 || return 0
+
+    network_changed=0
+    firewall_changed=0
+
+    if [ "$(uci -q get network.docker 2>/dev/null || true)" = "interface" ]; then
+        proto="$(uci -q get network.docker.proto 2>/dev/null || true)"
+        device="$(uci -q get network.docker.device 2>/dev/null || true)"
+        ifname="$(uci -q get network.docker.ifname 2>/dev/null || true)"
+
+        case "$proto:$device:$ifname" in
+            none:docker0:*|none:*:docker0|none:docker0:docker0|none::*)
+                uci delete network.docker
+                network_changed=1
+                ;;
+        esac
+    fi
+
+    for section in $(uci -q show network | sed -n 's/^\(network\.[^=]*\)=device$/\1/p'); do
+        [ "$(uci -q get "$section.name" 2>/dev/null || true)" = "docker0" ] || continue
+        uci delete "$section"
+        network_changed=1
+    done
+
+    for zone in $(uci -q show firewall | sed -n 's/^\(firewall\.[^=]*\)=zone$/\1/p'); do
+        [ "$(uci -q get "$zone.name" 2>/dev/null || true)" = "docker" ] || continue
+
+        while common_uci_list_has "$zone.network" docker; do
+            uci del_list "$zone.network=docker" 2>/dev/null || uci -q delete "$zone.network" || true
+            firewall_changed=1
+        done
+
+        common_uci_list_has "$zone.device" docker0 || {
+            uci add_list "$zone.device=docker0"
+            firewall_changed=1
+        }
+    done
+
+    if [ "$network_changed" = "1" ]; then
+        log "移除 OpenWrt UCI 网络接口 docker，避免重启后影响代理分流"
+        uci commit network
+    fi
+
+    if [ "$firewall_changed" = "1" ]; then
+        log "将 Docker 防火墙 zone 改为直接绑定 docker0 设备"
+        uci commit firewall
+        if [ -x /etc/init.d/firewall ]; then
+            /etc/init.d/firewall restart >/dev/null 2>&1 || /etc/init.d/firewall reload >/dev/null 2>&1 || true
+        fi
+    fi
+}
+
 ensure_luci_docker_parent() {
     menu_dir="/usr/share/luci/menu.d"
     parent_file="$menu_dir/luci-app-openwrt-easy-docker.json"

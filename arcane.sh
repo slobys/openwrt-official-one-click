@@ -557,7 +557,7 @@ ensure_docker_lan_firewall() {
         uci set "$zone.input=ACCEPT"
         uci set "$zone.output=ACCEPT"
         uci set "$zone.forward=ACCEPT"
-        uci add_list "$zone.network=docker"
+        uci add_list "$zone.device=docker0"
         changed=1
     else
         uci_set_if_needed "$zone.input" ACCEPT && changed=1
@@ -565,8 +565,13 @@ ensure_docker_lan_firewall() {
         uci_set_if_needed "$zone.forward" ACCEPT && changed=1
     fi
 
-    uci_list_has "$zone.network" docker || {
-        uci add_list "$zone.network=docker"
+    while uci_list_has "$zone.network" docker; do
+        uci del_list "$zone.network=docker" 2>/dev/null || uci -q delete "$zone.network" || true
+        changed=1
+    done
+
+    uci_list_has "$zone.device" docker0 || {
+        uci add_list "$zone.device=docker0"
         changed=1
     }
 
@@ -1093,6 +1098,7 @@ show_arcane_pull_path_notice
 configure_docker_daemon_proxy
 ensure_docker_registry_mirrors
 ensure_docker_lan_firewall
+detach_docker_from_openwrt_network
 
 mkdir -p "$ARCANE_DIR" "$ARCANE_PROJECTS_DIR"
 write_arcane_env

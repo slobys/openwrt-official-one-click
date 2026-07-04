@@ -138,6 +138,7 @@ install_official_docker() {
         die "Docker 服务未正常运行"
     fi
 
+    detach_docker_from_openwrt_network
     promote_dockerman_luci_menu
     reload_luci_menu
     show_docker_status

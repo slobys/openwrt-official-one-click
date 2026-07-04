@@ -538,6 +538,179 @@ ensure_dockerman_legacy_routes() {
 EOF
 }
 
+ensure_dockerman_primary_routes() {
+    menu_dir="/usr/share/luci/menu.d"
+    routes_file="$menu_dir/luci-app-openwrt-easy-dockerman-routes.json"
+
+    [ -d "$menu_dir" ] || return 0
+
+    cat > "$routes_file" <<'EOF'
+{
+  "admin/docker": {
+    "title": "Docker",
+    "order": 35,
+    "action": { "type": "firstchild" },
+    "depends": {
+      "acl": [ "luci-app-dockerman" ],
+      "fs": {
+        "/etc/init.d/dockerd": "executable",
+        "/usr/bin/dockerd": "executable"
+      },
+      "uci": { "dockerd": true }
+    }
+  },
+  "admin/docker/overview": {
+    "title": "Overview",
+    "order": 1,
+    "action": { "type": "view", "path": "dockerman/overview" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/configuration": {
+    "title": "Configuration",
+    "order": 2,
+    "action": { "type": "view", "path": "dockerman/configuration" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/container/archive/*": {
+    "action": { "type": "alias", "path": "admin/docker/containers" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/container/archive/put/*": {
+    "action": { "type": "function", "module": "luci.controller.docker", "function": "container_put_archive" },
+    "auth": { "methods": [ "cookie:sysauth_https", "cookie:sysauth_http" ], "login": true },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/container/archive/get/*": {
+    "action": { "type": "function", "module": "luci.controller.docker", "function": "container_get_archive" },
+    "auth": { "methods": [ "cookie:sysauth_https", "cookie:sysauth_http" ], "login": true },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/container/export/*": {
+    "action": { "type": "function", "module": "luci.controller.docker", "function": "container_export" },
+    "auth": { "methods": [ "cookie:sysauth_https", "cookie:sysauth_http" ], "login": true },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/container/*": {
+    "title_hide": "Container",
+    "action": { "type": "view", "path": "dockerman/container" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/containers": {
+    "title": "Containers",
+    "order": 3,
+    "action": { "type": "view", "path": "dockerman/containers" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/containers/prune": {
+    "action": { "type": "function", "module": "luci.controller.docker", "function": "containers_prune", "post": true },
+    "auth": { "methods": [ "cookie:sysauth_https", "cookie:sysauth_http" ], "login": true },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/container": {
+    "action": { "type": "alias", "path": "admin/docker/containers" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/container_new": {
+    "title_hide": "Container",
+    "action": { "type": "view", "path": "dockerman/container_new" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/images/build": {
+    "action": { "type": "function", "module": "luci.controller.docker", "function": "image_build", "post": true },
+    "auth": { "methods": [ "cookie:sysauth_https", "cookie:sysauth_http" ], "login": true },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/images/build/prune": {
+    "action": { "type": "function", "module": "luci.controller.docker", "function": "image_build_prune", "post": true },
+    "auth": { "methods": [ "cookie:sysauth_https", "cookie:sysauth_http" ], "login": true },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/images/get/*": {
+    "action": { "type": "function", "module": "luci.controller.docker", "function": "image_get" },
+    "auth": { "methods": [ "cookie:sysauth_https", "cookie:sysauth_http" ], "login": true },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/images/load": {
+    "action": { "type": "function", "module": "luci.controller.docker", "function": "image_load", "post": true },
+    "auth": { "methods": [ "cookie:sysauth_https", "cookie:sysauth_http" ], "login": true },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/images/prune": {
+    "action": { "type": "function", "module": "luci.controller.docker", "function": "images_prune", "post": true },
+    "auth": { "methods": [ "cookie:sysauth_https", "cookie:sysauth_http" ], "login": true },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/images": {
+    "title": "Images",
+    "order": 4,
+    "action": { "type": "view", "path": "dockerman/images" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/images/create": {
+    "action": { "type": "function", "module": "luci.controller.docker", "function": "image_create", "post": true },
+    "auth": { "methods": [ "cookie:sysauth_https", "cookie:sysauth_http" ], "login": true },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/images/push/*": {
+    "action": { "type": "function", "module": "luci.controller.docker", "function": "image_push", "post": true },
+    "auth": { "methods": [ "cookie:sysauth_https", "cookie:sysauth_http" ], "login": true },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/image": {
+    "action": { "type": "alias", "path": "admin/docker/images" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/network/*": {
+    "title_hide": "Network",
+    "action": { "type": "view", "path": "dockerman/network" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/networks": {
+    "title": "Networks",
+    "order": 5,
+    "action": { "type": "view", "path": "dockerman/networks" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/networks/prune": {
+    "action": { "type": "function", "module": "luci.controller.docker", "function": "networks_prune", "post": true },
+    "auth": { "methods": [ "cookie:sysauth_https", "cookie:sysauth_http" ], "login": true },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/network_new": {
+    "title_hide": "Network",
+    "action": { "type": "view", "path": "dockerman/network_new" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/network": {
+    "action": { "type": "alias", "path": "admin/docker/networks" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/volumes": {
+    "title": "Volumes",
+    "order": 6,
+    "action": { "type": "view", "path": "dockerman/volumes" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/volumes/prune": {
+    "action": { "type": "function", "module": "luci.controller.docker", "function": "volumes_prune", "post": true },
+    "auth": { "methods": [ "cookie:sysauth_https", "cookie:sysauth_http" ], "login": true },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/docker/events": {
+    "action": { "type": "function", "module": "luci.controller.docker", "function": "docker_events", "post": true },
+    "auth": { "methods": [ "cookie:sysauth_https", "cookie:sysauth_http" ], "login": true },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/docker/events": {
+    "title": "Events",
+    "order": 7,
+    "action": { "type": "view", "path": "dockerman/events" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  }
+}
+EOF
+}
+
 promote_dockerman_luci_menu() {
     menu_dir="/usr/share/luci/menu.d"
 
@@ -545,6 +718,7 @@ promote_dockerman_luci_menu() {
 
     changed=0
     ensure_luci_docker_parent
+    ensure_dockerman_primary_routes
     patch_dockerman_luci_assets
     ensure_dockerman_legacy_routes
 
@@ -586,10 +760,11 @@ remove_luci_docker_parent() {
     menu_dir="/usr/share/luci/menu.d"
     parent_file="$menu_dir/luci-app-openwrt-easy-docker.json"
     compat_file="$menu_dir/luci-app-openwrt-easy-dockerman-compat.json"
+    routes_file="$menu_dir/luci-app-openwrt-easy-dockerman-routes.json"
 
     [ -d "$menu_dir" ] || return 0
 
-    rm -f "$parent_file" "$compat_file"
+    rm -f "$parent_file" "$compat_file" "$routes_file"
 }
 
 script_dir() {

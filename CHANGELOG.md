@@ -11,6 +11,7 @@
 - `openwrt-easy --arcane-uninstall` 优先使用本地缓存脚本执行，避免卸载这种本地操作每次都先刷新下载。
 - `ARCANE_UNINSTALL_DELETE_DATA=1 openwrt-easy --arcane-uninstall` 现在会同时删除 Arcane 镜像缓存；也可单独用 `ARCANE_UNINSTALL_DELETE_IMAGE=1` 删除镜像缓存。
 - Arcane 卸载流程会在菜单内询问是否彻底删除配置、volume 和镜像缓存，避免菜单 5 普通卸载后还要再手动输入环境变量命令。
+- Arcane 安装/重跑时会合并重复的 Docker 防火墙 zone，避免 firewall4 因重复生成 `docker_devices` 而无法重启防火墙。
 
 ## 0.4.9
 

@@ -448,20 +448,57 @@ show_arcane_pull_path_notice() {
     log "镜像实际由 OpenWrt 本机 dockerd 拉取，会走 Docker daemon 的 registry/proxy 配置和本机默认网络出口"
 }
 
-firewall_zone_section() {
+firewall_zone_sections() {
     zone_name="$1"
 
     command -v uci >/dev/null 2>&1 || return 1
 
+    found=0
     for section in $(uci -q show firewall | sed -n 's/^\(firewall\.[^=]*\)=zone$/\1/p'); do
         name="$(uci -q get "$section.name" 2>/dev/null || true)"
-        [ "$name" = "$zone_name" ] && {
+        if [ "$name" = "$zone_name" ]; then
             printf '%s\n' "$section"
-            return 0
-        }
+            found=1
+        fi
     done
 
-    return 1
+    [ "$found" = "1" ]
+}
+
+firewall_zone_section() {
+    firewall_zone_sections "$1" | sed -n '1p'
+}
+
+merge_uci_list_values() {
+    dest_key="$1"
+    src_key="$2"
+
+    values="$(uci -q get "$src_key" 2>/dev/null || true)"
+    for value in $values; do
+        uci_list_has "$dest_key" "$value" || {
+            uci add_list "$dest_key=$value"
+            changed=1
+        }
+    done
+}
+
+normalize_docker_firewall_zones() {
+    sections="$(firewall_zone_sections docker 2>/dev/null || true)"
+    keep="$(printf '%s\n' "$sections" | sed '/^$/d' | sed -n '1p')"
+    [ -n "$keep" ] || return 0
+
+    while [ "$(printf '%s\n' "$sections" | sed '/^$/d' | wc -l)" -gt 1 ]; do
+        dupe="$(printf '%s\n' "$sections" | sed '/^$/d' | tail -n 1)"
+        [ -n "$dupe" ] && [ "$dupe" != "$keep" ] || break
+
+        warn "检测到重复 Docker 防火墙 zone: $dupe，合并到 $keep"
+        merge_uci_list_values "$keep.network" "$dupe.network"
+        merge_uci_list_values "$keep.subnet" "$dupe.subnet"
+        uci delete "$dupe"
+        changed=1
+
+        sections="$(firewall_zone_sections docker 2>/dev/null || true)"
+    done
 }
 
 firewall_forwarding_exists() {
@@ -511,6 +548,7 @@ ensure_docker_lan_firewall() {
     }
 
     changed=0
+    normalize_docker_firewall_zones
     zone="$(firewall_zone_section docker 2>/dev/null || true)"
 
     if [ -z "$zone" ]; then

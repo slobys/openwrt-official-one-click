@@ -211,6 +211,7 @@ uninstall_official_docker() {
         log "已保留 Docker 数据目录: /opt/docker /var/lib/docker"
     fi
 
+    remove_docker_detach_helper
     remove_luci_docker_parent
     reload_luci_menu
     log "Docker 卸载完成"

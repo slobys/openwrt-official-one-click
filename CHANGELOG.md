@@ -11,6 +11,7 @@
 - Docker 菜单迁移会额外写入隐藏兼容路由，把旧的 `admin/services/dockerman/*` 入口 alias 到新的 `admin/docker/*`，避免浏览器或 LuCI 缓存旧 URL 时出现 404。
 - Docker 安装会显式补装 Dockerman 常用运行依赖 `ttyd`、`ucode-mod-socket`、`luci-lib-docker`，避免包管理器依赖状态异常时 LuCI 功能缺失。
 - Docker 安装/Arcane 安装会删除 OpenWrt UCI 里的 `network.docker` 和 `device docker0` 配置，只保留 Docker 自己运行时创建的 `docker0` bridge；防火墙 docker zone 改为直接绑定 `docker0` 设备，避免重启后 LuCI「接口」多出 docker 并干扰代理分流。
+- 新增 `openwrt-easy-docker-detach` 开机清理服务，修复 `dockerd` 重启时再次执行 `uciadd`、把 `network.docker` 写回 LuCI「接口」的问题；同时会合并重复的 Docker 防火墙 zone，避免 `fw4` 因重复 `docker_devices` 失败。
 - Docker 卸载流程会在菜单内询问是否删除 `/opt/docker` 和 `/var/lib/docker` 数据目录，避免普通卸载后还要再手动输入环境变量命令。
 - 菜单移除 KSpeeder 安装入口，`bootstrap.sh` 不再下载 `kspeeder.sh`，并会清理设备上旧缓存的 `kspeeder.sh`；README 移除 KSpeeder 用法说明。
 - 菜单新增 Arcane 卸载入口，命令行新增 `openwrt-easy --arcane-uninstall`；卸载默认只移除 Arcane 管理面板容器和 LuCI 入口，保留 Docker、其它容器/项目以及 `/opt/arcane` 数据。

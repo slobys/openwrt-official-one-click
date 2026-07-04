@@ -128,57 +128,196 @@ common_uci_list_has() {
     return 1
 }
 
-detach_docker_from_openwrt_network() {
-    command -v uci >/dev/null 2>&1 || return 0
+write_docker_detach_helper() {
+    helper_dir="/usr/lib/$PROJECT_NAME"
+    helper_file="$helper_dir/docker-detach.sh"
+    init_file="/etc/init.d/openwrt-easy-docker-detach"
 
-    network_changed=0
-    firewall_changed=0
+    mkdir -p "$helper_dir"
 
+    cat > "$helper_file" <<'EOF'
+#!/bin/sh
+
+changed_network=0
+changed_firewall=0
+
+uci_list_has() {
+    key="$1"
+    value="$2"
+
+    current="$(uci -q get "$key" 2>/dev/null || true)"
+    for item in $current; do
+        [ "$item" = "$value" ] && return 0
+    done
+
+    return 1
+}
+
+firewall_zone_sections() {
+    zone_name="$1"
+
+    for section in $(uci -q show firewall | sed -n 's/^\(firewall\.[^=]*\)=zone$/\1/p'); do
+        [ "$(uci -q get "$section.name" 2>/dev/null || true)" = "$zone_name" ] && printf '%s\n' "$section"
+    done
+}
+
+merge_uci_list_values() {
+    dest_key="$1"
+    src_key="$2"
+
+    values="$(uci -q get "$src_key" 2>/dev/null || true)"
+    for value in $values; do
+        uci_list_has "$dest_key" "$value" || {
+            uci add_list "$dest_key=$value"
+            changed_firewall=1
+        }
+    done
+}
+
+normalize_docker_firewall_zone() {
+    sections="$(firewall_zone_sections docker | sed '/^$/d')"
+    [ -n "$sections" ] || return 0
+
+    keep=""
+    for section in $sections; do
+        if [ "$section" = "firewall.docker" ]; then
+            keep="$section"
+            break
+        fi
+    done
+    [ -n "$keep" ] || keep="$(printf '%s\n' "$sections" | sed -n '1p')"
+
+    for section in $sections; do
+        [ "$section" = "$keep" ] && continue
+
+        merge_uci_list_values "$keep.network" "$section.network"
+        merge_uci_list_values "$keep.device" "$section.device"
+        merge_uci_list_values "$keep.subnet" "$section.subnet"
+        uci delete "$section"
+        changed_firewall=1
+    done
+
+    [ "$(uci -q get "$keep.input" 2>/dev/null || true)" = "ACCEPT" ] || {
+        uci set "$keep.input=ACCEPT"
+        changed_firewall=1
+    }
+    [ "$(uci -q get "$keep.output" 2>/dev/null || true)" = "ACCEPT" ] || {
+        uci set "$keep.output=ACCEPT"
+        changed_firewall=1
+    }
+    [ "$(uci -q get "$keep.forward" 2>/dev/null || true)" = "ACCEPT" ] || {
+        uci set "$keep.forward=ACCEPT"
+        changed_firewall=1
+    }
+
+    while uci_list_has "$keep.network" docker; do
+        uci del_list "$keep.network=docker" 2>/dev/null || uci -q delete "$keep.network" || true
+        changed_firewall=1
+    done
+
+    uci_list_has "$keep.device" docker0 || {
+        uci add_list "$keep.device=docker0"
+        changed_firewall=1
+    }
+}
+
+dedupe_docker_forwardings() {
+    seen=0
+
+    for section in $(uci -q show firewall | sed -n 's/^\(firewall\.[^=]*\)=forwarding$/\1/p'); do
+        [ "$(uci -q get "$section.src" 2>/dev/null || true)" = "lan" ] || continue
+        [ "$(uci -q get "$section.dest" 2>/dev/null || true)" = "docker" ] || continue
+
+        if [ "$seen" = "0" ]; then
+            seen=1
+        else
+            uci delete "$section"
+            changed_firewall=1
+        fi
+    done
+}
+
+detach_network_docker() {
     if [ "$(uci -q get network.docker 2>/dev/null || true)" = "interface" ]; then
-        proto="$(uci -q get network.docker.proto 2>/dev/null || true)"
         device="$(uci -q get network.docker.device 2>/dev/null || true)"
         ifname="$(uci -q get network.docker.ifname 2>/dev/null || true)"
+        proto="$(uci -q get network.docker.proto 2>/dev/null || true)"
 
-        case "$proto:$device:$ifname" in
-            none:docker0:*|none:*:docker0|none:docker0:docker0|none::*)
-                uci delete network.docker
-                network_changed=1
-                ;;
-        esac
+        if [ "$device" = "docker0" ] || [ "$ifname" = "docker0" ] || [ "$proto" = "none" ]; then
+            uci delete network.docker
+            changed_network=1
+        fi
     fi
 
     for section in $(uci -q show network | sed -n 's/^\(network\.[^=]*\)=device$/\1/p'); do
         [ "$(uci -q get "$section.name" 2>/dev/null || true)" = "docker0" ] || continue
         uci delete "$section"
-        network_changed=1
+        changed_network=1
     done
+}
 
-    for zone in $(uci -q show firewall | sed -n 's/^\(firewall\.[^=]*\)=zone$/\1/p'); do
-        [ "$(uci -q get "$zone.name" 2>/dev/null || true)" = "docker" ] || continue
+command -v uci >/dev/null 2>&1 || exit 0
 
-        while common_uci_list_has "$zone.network" docker; do
-            uci del_list "$zone.network=docker" 2>/dev/null || uci -q delete "$zone.network" || true
-            firewall_changed=1
-        done
+detach_network_docker
+normalize_docker_firewall_zone
+dedupe_docker_forwardings
 
-        common_uci_list_has "$zone.device" docker0 || {
-            uci add_list "$zone.device=docker0"
-            firewall_changed=1
-        }
-    done
+if [ "$changed_network" = "1" ]; then
+    uci commit network
+    printf '%s\n' "==> 已移除 OpenWrt UCI 网络接口 docker"
+fi
 
-    if [ "$network_changed" = "1" ]; then
-        log "移除 OpenWrt UCI 网络接口 docker，避免重启后影响代理分流"
-        uci commit network
+if [ "$changed_firewall" = "1" ]; then
+    uci commit firewall
+    printf '%s\n' "==> 已规范 Docker 防火墙 zone，改为直接绑定 docker0"
+    if [ -x /etc/init.d/firewall ]; then
+        /etc/init.d/firewall restart >/dev/null 2>&1 || /etc/init.d/firewall reload >/dev/null 2>&1 || true
+    fi
+fi
+EOF
+
+    chmod +x "$helper_file"
+
+    if [ -d /etc/init.d ]; then
+        cat > "$init_file" <<'EOF'
+#!/bin/sh /etc/rc.common
+
+START=99
+STOP=10
+
+start() {
+    [ -x /usr/lib/openwrt-official-one-click/docker-detach.sh ] || return 0
+    /usr/lib/openwrt-official-one-click/docker-detach.sh >/dev/null 2>&1 || true
+}
+
+boot() {
+    (
+        sleep 8
+        start
+    ) &
+}
+EOF
+        chmod +x "$init_file"
+        "$init_file" enable >/dev/null 2>&1 || true
+    fi
+}
+
+remove_docker_detach_helper() {
+    init_file="/etc/init.d/openwrt-easy-docker-detach"
+    helper_file="/usr/lib/$PROJECT_NAME/docker-detach.sh"
+
+    if [ -x "$init_file" ]; then
+        "$init_file" disable >/dev/null 2>&1 || true
     fi
 
-    if [ "$firewall_changed" = "1" ]; then
-        log "将 Docker 防火墙 zone 改为直接绑定 docker0 设备"
-        uci commit firewall
-        if [ -x /etc/init.d/firewall ]; then
-            /etc/init.d/firewall restart >/dev/null 2>&1 || /etc/init.d/firewall reload >/dev/null 2>&1 || true
-        fi
-    fi
+    rm -f "$init_file" "$helper_file"
+}
+
+detach_docker_from_openwrt_network() {
+    command -v uci >/dev/null 2>&1 || return 0
+
+    write_docker_detach_helper
+    /usr/lib/"$PROJECT_NAME"/docker-detach.sh || true
 }
 
 ensure_luci_docker_parent() {

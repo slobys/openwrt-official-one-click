@@ -4,7 +4,7 @@
 
 - 菜单 4 改为 Docker / Arcane 管理二级菜单，可选择安装官方 OpenWrt Docker、安装 Arcane、卸载 Arcane、卸载 Docker、查看 Docker 状态。
 - 新增 `docker.sh` 和命令行参数 `openwrt-easy --docker` / `openwrt-easy --docker-uninstall`，安装当前 OpenWrt 官方源里的 `dockerd` / `docker` / `docker-compose` / `luci-app-dockerman`，不混用 iStoreOS 固件源。
-- 官方 Docker 安装后会把 LuCI Dockerman 从「服务」提升到左侧一级「Docker」菜单；Arcane 的 LuCI 入口也改为「Docker -> Arcane」。
+- 官方 Docker 安装后会把 LuCI Dockerman 从「服务」提升到左侧一级「Docker」菜单，并把菜单名称统一为「Docker」；Arcane 的 LuCI 入口改为左侧一级「Arcane」。
 - Docker 卸载流程会在菜单内询问是否删除 `/opt/docker` 和 `/var/lib/docker` 数据目录，避免普通卸载后还要再手动输入环境变量命令。
 - 菜单移除 KSpeeder 安装入口，`bootstrap.sh` 不再下载 `kspeeder.sh`，并会清理设备上旧缓存的 `kspeeder.sh`；README 移除 KSpeeder 用法说明。
 - 菜单新增 Arcane 卸载入口，命令行新增 `openwrt-easy --arcane-uninstall`；卸载默认只移除 Arcane 管理面板容器和 LuCI 入口，保留 Docker、其它容器/项目以及 `/opt/arcane` 数据。

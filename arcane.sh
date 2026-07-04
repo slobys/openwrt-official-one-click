@@ -896,13 +896,12 @@ install_arcane_luci_entry() {
     fi
 
     mkdir -p "$view_dir"
-    ensure_luci_docker_parent
 
     cat > "$menu_file" <<'EOF'
 {
-  "admin/docker/arcane": {
+  "admin/arcane": {
     "title": "Arcane",
-    "order": 90,
+    "order": 46,
     "action": {
       "type": "view",
       "path": "arcane/overview"
@@ -1116,7 +1115,7 @@ install_arcane_luci_entry
 
 log "Arcane 安装完成"
 log "访问地址: $(env_value ARCANE_APP_URL "$ARCANE_DIR/.env")"
-log "LuCI 入口: Docker -> Arcane"
+log "LuCI 入口: Arcane"
 log "默认账号: arcane"
 log "默认密码: arcane-admin"
 log "首次登录后请立即修改默认密码"

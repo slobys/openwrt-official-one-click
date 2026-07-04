@@ -90,8 +90,8 @@ Docker / Arcane 二级菜单：
 - 基础初始化：设置 `Asia/Shanghai` 时区，安装 SFTP、中文语言包、常用下载工具。
 - overlay 扩容：检测 overlayfs、选择磁盘、创建 ext4 分区、写入 fstab。
 - iStore 软件中心：优先使用 iStore 仓库直装，失败时改用官方 `istore-reinstall.run`，只允许 `x86_64` 和 `arm64` 设备执行。
-- 官方 Docker：使用当前 OpenWrt 官方软件源安装 `dockerd` / `docker` / `docker-compose` / `luci-app-dockerman`，不混用 iStoreOS 固件源，并把 Dockerman 提升到 LuCI 左侧一级「Docker」菜单。
-- Arcane Docker 管理面板：安装 Docker / Compose，写入 `/opt/arcane/compose.yaml`，启动 `ghcr.io/getarcaneapp/manager:latest`，添加 LuCI 左侧一级「Arcane」入口，并支持卸载 Arcane 管理面板。
+- 官方 Docker：使用当前 OpenWrt 官方软件源安装 `dockerd` / `docker` / `docker-compose` / `luci-app-dockerman`，不混用 iStoreOS 固件源，并把 Dockerman 提升到 LuCI 左侧一级「Docker」菜单，位置在「iStore」和「服务」之间。
+- Arcane Docker 管理面板：安装 Docker / Compose，写入 `/opt/arcane/compose.yaml`，启动 `ghcr.io/getarcaneapp/manager:latest`，添加 LuCI 左侧一级「Arcane」入口，位置紧跟「Docker」，并支持卸载 Arcane 管理面板。
 - Argon 主题：下载并安装教程里的主题 APK。
 
 不建议脚本硬做的部分：
@@ -122,7 +122,7 @@ Docker / Arcane 二级菜单：
 - iStore 安装会先补 `curl` / `ca-bundle`，再从 `istore.linkease.com` / `istore.istoreos.com` / `repo.istoreos.com` 仓库直装，避开 GitHub 官方脚本超时。
 - iStore 安装完成后会刷新 LuCI 菜单缓存、重启 Web 相关服务并启动 `tasks`，让软件中心尽量不重启系统就出现在菜单里。
 - iStore 官方安装脚本只支持 `x86_64` 和 `arm64` 设备，其它架构会直接退出。
-- 官方 OpenWrt 上不建议混用 iStoreOS 固件的软件源来安装“iStoreOS 版 Docker”；脚本的 Docker 入口只安装当前系统官方源里的 Docker、Compose 和 LuCI Dockerman，并把 Dockerman 从 LuCI「服务」提升到左侧一级「Docker」，菜单名称也统一为「Docker」。
+- 官方 OpenWrt 上不建议混用 iStoreOS 固件的软件源来安装“iStoreOS 版 Docker”；脚本的 Docker 入口只安装当前系统官方源里的 Docker、Compose 和 LuCI Dockerman，并把 Dockerman 从 LuCI「服务」提升到左侧一级「Docker」，菜单名称也统一为「Docker」，排序在「iStore」和「服务」之间。
 - Docker 卸载会停止 Docker 服务并移除 Docker / Dockerd / Compose / LuCI Dockerman 包，菜单内会询问是否同时删除 `/opt/docker` 和 `/var/lib/docker` 数据目录；也可用 `DOCKER_UNINSTALL_DELETE_DATA=1 openwrt-easy --docker-uninstall` 跳过询问并直接删除数据。
 - Arcane 依赖 Docker，脚本会安装 `dockerd` / `docker` / `docker-compose` 并启动 `/etc/init.d/dockerd`。建议先完成 overlay 扩容，避免 Docker 镜像占满系统空间。
 - Arcane 官方容器镜像支持 `x86_64` / `arm64` / `armv7` / `riscv64`，其它架构会直接退出。

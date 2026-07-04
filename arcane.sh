@@ -901,7 +901,7 @@ install_arcane_luci_entry() {
 {
   "admin/arcane": {
     "title": "Arcane",
-    "order": 46,
+    "order": 36,
     "action": {
       "type": "view",
       "path": "arcane/overview"

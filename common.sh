@@ -142,6 +142,10 @@ promote_dockerman_luci_menu() {
                         sub(/"title"[[:space:]]*:[[:space:]]*"[^"]*"/, "\"title\": \"Docker\"")
                         renamed = 1
                     }
+                    if (found && !reordered && $0 ~ /"order"[[:space:]]*:/) {
+                        sub(/"order"[[:space:]]*:[[:space:]]*[0-9]+/, "\"order\": 35")
+                        reordered = 1
+                    }
                     print
                 }
             ' "$menu_file" > "$tmp_file" && mv "$tmp_file" "$menu_file"

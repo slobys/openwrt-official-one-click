@@ -135,11 +135,12 @@ install_official_docker() {
         die "Docker 服务未正常运行"
     fi
 
+    promote_dockerman_luci_menu
     reload_luci_menu
     show_docker_status
 
     log "官方 Docker 安装完成"
-    log "LuCI 菜单一般在「服务 -> Docker」或「Services -> Docker」"
+    log "LuCI 菜单已放到左侧一级「Docker」"
 }
 
 confirm_docker_uninstall() {
@@ -182,6 +183,7 @@ uninstall_official_docker() {
         log "已保留 Docker 数据目录；如需删除可执行: DOCKER_UNINSTALL_DELETE_DATA=1 openwrt-easy --docker-uninstall"
     fi
 
+    remove_luci_docker_parent
     reload_luci_menu
     log "Docker 卸载完成"
 }

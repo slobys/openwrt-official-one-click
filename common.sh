@@ -116,6 +116,75 @@ reload_luci_menu() {
     refresh_luci
 }
 
+ensure_luci_docker_parent() {
+    menu_dir="/usr/share/luci/menu.d"
+    parent_file="$menu_dir/luci-app-openwrt-easy-docker.json"
+
+    [ -d "$menu_dir" ] || return 0
+
+    cat > "$parent_file" <<'EOF'
+{
+  "admin/docker": {
+    "title": "Docker",
+    "order": 45,
+    "action": {
+      "type": "firstchild"
+    }
+  }
+}
+EOF
+}
+
+promote_dockerman_luci_menu() {
+    menu_dir="/usr/share/luci/menu.d"
+
+    [ -d "$menu_dir" ] || return 0
+
+    changed=0
+    ensure_luci_docker_parent
+
+    for menu_file in "$menu_dir"/*.json; do
+        [ -f "$menu_file" ] || continue
+        case "$menu_file" in
+            *luci-app-openwrt-easy-docker.json|*luci-app-arcane.json) continue ;;
+        esac
+
+        if grep -q 'admin/services/docker' "$menu_file"; then
+            tmp_file="$menu_file.tmp.$$"
+            sed 's#admin/services/docker#admin/docker#g' "$menu_file" > "$tmp_file" && mv "$tmp_file" "$menu_file"
+            rm -f "$tmp_file"
+            changed=1
+            continue
+        fi
+
+        if grep -q 'admin/services/dockerman' "$menu_file"; then
+            tmp_file="$menu_file.tmp.$$"
+            sed 's#admin/services/dockerman#admin/docker#g' "$menu_file" > "$tmp_file" && mv "$tmp_file" "$menu_file"
+            rm -f "$tmp_file"
+            changed=1
+        fi
+    done
+
+    if [ "$changed" = "1" ]; then
+        log "已将 Dockerman LuCI 菜单提升到一级「Docker」"
+    fi
+}
+
+remove_luci_docker_parent() {
+    menu_dir="/usr/share/luci/menu.d"
+    parent_file="$menu_dir/luci-app-openwrt-easy-docker.json"
+
+    [ -d "$menu_dir" ] || return 0
+
+    for menu_file in "$menu_dir"/*.json; do
+        [ -f "$menu_file" ] || continue
+        [ "$menu_file" = "$parent_file" ] && continue
+        grep -q 'admin/docker' "$menu_file" && return 0
+    done
+
+    rm -f "$parent_file"
+}
+
 script_dir() {
     CDPATH= cd -- "$(dirname -- "$0")" && pwd
 }

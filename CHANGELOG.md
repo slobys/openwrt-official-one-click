@@ -8,6 +8,7 @@
 - Docker / Arcane 一级菜单排序固定在「iStore」和「服务」之间，避免继承 Dockerman 原始排序后跑到左侧菜单底部。
 - Docker 菜单会额外写入脚本自己的 LuCI 父菜单定义，显式固定 `admin/docker` 的标题和排序，避免 LuCI 从 Dockerman 子菜单推导顶层位置。
 - Docker 菜单迁移会同步修正 Dockerman 前端资源里的内部 URL，避免页面迁到 `admin/docker` 后按钮、卡片、编辑/导出等操作仍跳向旧的 `admin/services/dockerman` 路径。
+- Docker 菜单迁移会额外写入隐藏兼容路由，把旧的 `admin/services/dockerman/*` 入口 alias 到新的 `admin/docker/*`，避免浏览器或 LuCI 缓存旧 URL 时出现 404。
 - Docker 安装会显式补装 Dockerman 常用运行依赖 `ttyd`、`ucode-mod-socket`、`luci-lib-docker`，避免包管理器依赖状态异常时 LuCI 功能缺失。
 - Docker 卸载流程会在菜单内询问是否删除 `/opt/docker` 和 `/var/lib/docker` 数据目录，避免普通卸载后还要再手动输入环境变量命令。
 - 菜单移除 KSpeeder 安装入口，`bootstrap.sh` 不再下载 `kspeeder.sh`，并会清理设备上旧缓存的 `kspeeder.sh`；README 移除 KSpeeder 用法说明。

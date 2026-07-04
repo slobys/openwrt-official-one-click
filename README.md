@@ -124,6 +124,7 @@ Docker / Arcane 二级菜单：
 - iStore 官方安装脚本只支持 `x86_64` 和 `arm64` 设备，其它架构会直接退出。
 - 官方 OpenWrt 上不建议混用 iStoreOS 固件的软件源来安装“iStoreOS 版 Docker”；脚本的 Docker 入口只安装当前系统官方源里的 Docker、Compose 和 LuCI Dockerman，并把 Dockerman 从 LuCI「服务」提升到左侧一级「Docker」，菜单名称也统一为「Docker」，排序在「iStore」和「服务」之间。
 - Docker 菜单迁移会同步修正 Dockerman 前端资源里的内部跳转路径，避免页面已经放到「Docker」一级菜单后，按钮和卡片仍跳回旧的 `admin/services/dockerman` 路径。
+- Docker 菜单迁移还会写入一组隐藏兼容路由，让旧的 `admin/services/dockerman/container_new` 等缓存 URL 自动指向新的 `admin/docker/...` 路径。
 - Docker 卸载会停止 Docker 服务并移除 Docker / Dockerd / Compose / LuCI Dockerman 包，菜单内会询问是否同时删除 `/opt/docker` 和 `/var/lib/docker` 数据目录；也可用 `DOCKER_UNINSTALL_DELETE_DATA=1 openwrt-easy --docker-uninstall` 跳过询问并直接删除数据。
 - Arcane 依赖 Docker，脚本会安装 `dockerd` / `docker` / `docker-compose` 并启动 `/etc/init.d/dockerd`。建议先完成 overlay 扩容，避免 Docker 镜像占满系统空间。
 - Arcane 官方容器镜像支持 `x86_64` / `arm64` / `armv7` / `riscv64`，其它架构会直接退出。

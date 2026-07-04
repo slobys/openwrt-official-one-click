@@ -156,6 +156,138 @@ patch_dockerman_luci_assets() {
     fi
 }
 
+ensure_dockerman_legacy_routes() {
+    menu_dir="/usr/share/luci/menu.d"
+    compat_file="$menu_dir/luci-app-openwrt-easy-dockerman-compat.json"
+
+    [ -d "$menu_dir" ] || return 0
+
+    cat > "$compat_file" <<'EOF'
+{
+  "admin/services/dockerman": {
+    "action": { "type": "alias", "path": "admin/docker" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/overview": {
+    "action": { "type": "alias", "path": "admin/docker/overview" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/configuration": {
+    "action": { "type": "alias", "path": "admin/docker/configuration" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/container/archive/*": {
+    "action": { "type": "alias", "path": "admin/docker/container/archive/*" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/container/archive/put/*": {
+    "action": { "type": "alias", "path": "admin/docker/container/archive/put/*" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/container/archive/get/*": {
+    "action": { "type": "alias", "path": "admin/docker/container/archive/get/*" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/container/export/*": {
+    "action": { "type": "alias", "path": "admin/docker/container/export/*" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/container/*": {
+    "action": { "type": "alias", "path": "admin/docker/container/*" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/containers": {
+    "action": { "type": "alias", "path": "admin/docker/containers" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/containers/prune": {
+    "action": { "type": "alias", "path": "admin/docker/containers/prune" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/container": {
+    "action": { "type": "alias", "path": "admin/docker/container" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/container_new": {
+    "action": { "type": "alias", "path": "admin/docker/container_new" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/images/build": {
+    "action": { "type": "alias", "path": "admin/docker/images/build" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/images/build/prune": {
+    "action": { "type": "alias", "path": "admin/docker/images/build/prune" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/images/get/*": {
+    "action": { "type": "alias", "path": "admin/docker/images/get/*" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/images/load": {
+    "action": { "type": "alias", "path": "admin/docker/images/load" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/images/prune": {
+    "action": { "type": "alias", "path": "admin/docker/images/prune" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/images": {
+    "action": { "type": "alias", "path": "admin/docker/images" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/images/create": {
+    "action": { "type": "alias", "path": "admin/docker/images/create" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/images/push/*": {
+    "action": { "type": "alias", "path": "admin/docker/images/push/*" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/image": {
+    "action": { "type": "alias", "path": "admin/docker/image" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/network/*": {
+    "action": { "type": "alias", "path": "admin/docker/network/*" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/networks": {
+    "action": { "type": "alias", "path": "admin/docker/networks" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/networks/prune": {
+    "action": { "type": "alias", "path": "admin/docker/networks/prune" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/network_new": {
+    "action": { "type": "alias", "path": "admin/docker/network_new" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/network": {
+    "action": { "type": "alias", "path": "admin/docker/network" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/volumes": {
+    "action": { "type": "alias", "path": "admin/docker/volumes" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/volumes/prune": {
+    "action": { "type": "alias", "path": "admin/docker/volumes/prune" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/docker/events": {
+    "action": { "type": "alias", "path": "admin/docker/docker/events" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  },
+  "admin/services/dockerman/events": {
+    "action": { "type": "alias", "path": "admin/docker/events" },
+    "depends": { "acl": [ "luci-app-dockerman" ] }
+  }
+}
+EOF
+}
+
 promote_dockerman_luci_menu() {
     menu_dir="/usr/share/luci/menu.d"
 
@@ -164,11 +296,12 @@ promote_dockerman_luci_menu() {
     changed=0
     ensure_luci_docker_parent
     patch_dockerman_luci_assets
+    ensure_dockerman_legacy_routes
 
     for menu_file in "$menu_dir"/*.json; do
         [ -f "$menu_file" ] || continue
         case "$menu_file" in
-            *luci-app-openwrt-easy-docker.json|*luci-app-arcane.json) continue ;;
+            *luci-app-openwrt-easy-docker.json|*luci-app-openwrt-easy-dockerman-compat.json|*luci-app-arcane.json) continue ;;
         esac
 
         if grep -q 'admin/services/docker\|admin/services/dockerman\|admin/docker' "$menu_file"; then
@@ -202,10 +335,11 @@ promote_dockerman_luci_menu() {
 remove_luci_docker_parent() {
     menu_dir="/usr/share/luci/menu.d"
     parent_file="$menu_dir/luci-app-openwrt-easy-docker.json"
+    compat_file="$menu_dir/luci-app-openwrt-easy-dockerman-compat.json"
 
     [ -d "$menu_dir" ] || return 0
 
-    rm -f "$parent_file"
+    rm -f "$parent_file" "$compat_file"
 }
 
 script_dir() {

@@ -116,14 +116,32 @@ reload_luci_menu() {
     refresh_luci
 }
 
-promote_dockerman_luci_menu() {
+ensure_luci_docker_parent() {
     menu_dir="/usr/share/luci/menu.d"
     parent_file="$menu_dir/luci-app-openwrt-easy-docker.json"
 
     [ -d "$menu_dir" ] || return 0
 
+    cat > "$parent_file" <<'EOF'
+{
+  "admin/docker": {
+    "title": "Docker",
+    "order": 35,
+    "action": {
+      "type": "firstchild"
+    }
+  }
+}
+EOF
+}
+
+promote_dockerman_luci_menu() {
+    menu_dir="/usr/share/luci/menu.d"
+
+    [ -d "$menu_dir" ] || return 0
+
     changed=0
-    rm -f "$parent_file"
+    ensure_luci_docker_parent
 
     for menu_file in "$menu_dir"/*.json; do
         [ -f "$menu_file" ] || continue

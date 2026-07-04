@@ -160,6 +160,18 @@ refresh_luci_state() {
     rm -rf /tmp/luci-modulecache 2>/dev/null || true
 }
 
+clear_pending_luci_docker_network_state() {
+    for uci_state_file in /tmp/.uci/network /var/run/uci/network; do
+        [ -f "$uci_state_file" ] || continue
+        grep -q 'docker0\|network\.docker\|interface.*docker\|device.*docker' "$uci_state_file" || continue
+
+        cp "$uci_state_file" "$uci_state_file.openwrt-easy-bak" 2>/dev/null || true
+        rm -f "$uci_state_file"
+        luci_refresh_needed=1
+        printf '%s\n' "==> 已清理 LuCI 中 docker 接口的待应用缓存"
+    done
+}
+
 uci_list_has() {
     key="$1"
     value="$2"
@@ -293,6 +305,8 @@ if uci -q changes network 2>/dev/null | grep -q 'network\.docker'; then
 else
     uci -q revert network.docker >/dev/null 2>&1 || true
 fi
+
+clear_pending_luci_docker_network_state
 
 if [ "$changed_firewall" = "1" ]; then
     uci commit firewall

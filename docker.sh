@@ -128,6 +128,9 @@ install_official_docker() {
     install_pkg docker || die "安装 docker 客户端失败"
     install_pkg docker-compose || die "安装 docker-compose 失败"
     install_pkg luci-app-dockerman || die "安装 luci-app-dockerman 失败"
+    install_optional_pkg ttyd
+    install_optional_pkg ucode-mod-socket
+    install_optional_pkg luci-lib-docker
     install_optional_pkg luci-i18n-dockerman-zh-cn
 
     if ! start_docker; then

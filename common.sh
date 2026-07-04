@@ -135,6 +135,27 @@ ensure_luci_docker_parent() {
 EOF
 }
 
+patch_dockerman_luci_assets() {
+    changed=0
+
+    for asset_file in /www/luci-static/resources/dockerman/*.js /www/luci-static/resources/view/dockerman/*.js; do
+        [ -f "$asset_file" ] || continue
+        grep -q 'admin/services/dockerman\|admin/services/docker' "$asset_file" || continue
+
+        tmp_file="$asset_file.tmp.$$"
+        sed \
+            -e 's#admin/services/dockerman#admin/docker#g' \
+            -e 's#admin/services/docker#admin/docker#g' \
+            "$asset_file" > "$tmp_file" && mv "$tmp_file" "$asset_file"
+        rm -f "$tmp_file"
+        changed=1
+    done
+
+    if [ "$changed" = "1" ]; then
+        log "已修正 Dockerman LuCI 前端内部跳转路径"
+    fi
+}
+
 promote_dockerman_luci_menu() {
     menu_dir="/usr/share/luci/menu.d"
 
@@ -142,6 +163,7 @@ promote_dockerman_luci_menu() {
 
     changed=0
     ensure_luci_docker_parent
+    patch_dockerman_luci_assets
 
     for menu_file in "$menu_dir"/*.json; do
         [ -f "$menu_file" ] || continue

@@ -248,10 +248,10 @@ normalize_docker_firewall_zone() {
         changed_firewall=1
     }
 
-    uci_list_has "$keep.network" docker || {
-        uci add_list "$keep.network=docker"
+    while uci_list_has "$keep.network" docker; do
+        uci del_list "$keep.network=docker" 2>/dev/null || uci -q delete "$keep.network" || true
         changed_firewall=1
-    }
+    done
 
     uci_list_has "$keep.device" docker0 || {
         uci add_list "$keep.device=docker0"
@@ -287,30 +287,28 @@ dedupe_docker_forwardings() {
     done
 }
 
-ensure_network_docker() {
-    [ "$(uci -q get network.docker 2>/dev/null || true)" = "interface" ] || {
-        uci set network.docker='interface'
-        changed_network=1
-    }
-    [ "$(uci -q get network.docker.device 2>/dev/null || true)" = "docker0" ] || {
-        uci set network.docker.device='docker0'
-        changed_network=1
-    }
-    [ "$(uci -q get network.docker.proto 2>/dev/null || true)" = "none" ] || {
-        uci set network.docker.proto='none'
-        changed_network=1
-    }
+detach_network_docker() {
+    if [ "$(uci -q get network.docker 2>/dev/null || true)" = "interface" ]; then
+        device="$(uci -q get network.docker.device 2>/dev/null || true)"
+        ifname="$(uci -q get network.docker.ifname 2>/dev/null || true)"
+        proto="$(uci -q get network.docker.proto 2>/dev/null || true)"
+
+        if [ "$device" = "docker0" ] || [ "$ifname" = "docker0" ] || [ "$proto" = "none" ]; then
+            uci delete network.docker
+            changed_network=1
+        fi
+    fi
 }
 
 command -v uci >/dev/null 2>&1 || exit 0
 
-ensure_network_docker
+detach_network_docker
 normalize_docker_firewall_zone
 dedupe_docker_forwardings
 
 if [ "$changed_network" = "1" ]; then
     uci commit network
-    printf '%s\n' "==> 已恢复 OpenWrt UCI 网络接口 docker"
+    printf '%s\n' "==> 已移除 OpenWrt UCI 网络接口 docker，避免影响代理分流"
     luci_refresh_needed=1
 fi
 
@@ -318,7 +316,7 @@ clear_pending_luci_docker_network_state
 
 if [ "$changed_firewall" = "1" ]; then
     uci commit firewall
-    printf '%s\n' "==> 已规范 Docker 防火墙 zone，关联 docker 接口和 Docker bridge"
+    printf '%s\n' "==> 已规范 Docker 防火墙 zone，直接关联 Docker bridge"
     luci_refresh_needed=1
     if [ -x /etc/init.d/firewall ]; then
         /etc/init.d/firewall restart >/dev/null 2>&1 || /etc/init.d/firewall reload >/dev/null 2>&1 || true

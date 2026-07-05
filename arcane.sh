@@ -906,7 +906,7 @@ install_arcane_luci_entry() {
 {
   "admin/arcane": {
     "title": "Arcane",
-    "order": 36,
+    "order": 35,
     "action": {
       "type": "view",
       "path": "arcane/overview"
@@ -958,7 +958,7 @@ return view.extend({
 });
 EOF
 
-    promote_dockerman_luci_menu
+    remove_luci_docker_parent
     reload_luci_menu
 }
 

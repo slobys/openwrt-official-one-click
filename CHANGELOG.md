@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.11
+
+- 移除单独的官方 OpenWrt Docker / LuCI Dockerman 管理入口，不再下载 `docker.sh`，也不再提供 `openwrt-easy --docker` / `openwrt-easy --docker-uninstall`。
+- 菜单 4 改回直接安装 / 更新 Arcane，保留 `openwrt-easy --arcane` 和 `openwrt-easy --arcane-uninstall`。
+- Arcane 安装 / 更新时会清理旧版脚本写入的 Docker / Dockerman LuCI 菜单文件，LuCI 左侧只保留「Arcane」入口。
+
 ## 0.4.10
 
 - 菜单 4 改为 Docker / Arcane 管理二级菜单，可选择安装官方 OpenWrt Docker、安装 Arcane、卸载 Arcane、卸载 Docker、查看 Docker 状态。

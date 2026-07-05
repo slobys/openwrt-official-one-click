@@ -130,10 +130,17 @@ common_uci_list_has() {
 
 write_docker_detach_helper() {
     helper_dir="/usr/lib/$PROJECT_NAME"
-    helper_file="$helper_dir/docker-detach.sh"
-    init_file="/etc/init.d/openwrt-easy-docker-detach"
+    helper_file="$helper_dir/docker-network.sh"
+    init_file="/etc/init.d/openwrt-easy-docker-network"
+    old_helper_file="$helper_dir/docker-detach.sh"
+    old_init_file="/etc/init.d/openwrt-easy-docker-detach"
 
     mkdir -p "$helper_dir"
+
+    if [ -x "$old_init_file" ]; then
+        "$old_init_file" disable >/dev/null 2>&1 || true
+    fi
+    rm -f "$old_init_file" "$old_helper_file"
 
     cat > "$helper_file" <<'EOF'
 #!/bin/sh
@@ -241,13 +248,25 @@ normalize_docker_firewall_zone() {
         changed_firewall=1
     }
 
-    while uci_list_has "$keep.network" docker; do
-        uci del_list "$keep.network=docker" 2>/dev/null || uci -q delete "$keep.network" || true
+    uci_list_has "$keep.network" docker || {
+        uci add_list "$keep.network=docker"
         changed_firewall=1
-    done
+    }
 
     uci_list_has "$keep.device" docker0 || {
         uci add_list "$keep.device=docker0"
+        changed_firewall=1
+    }
+
+    for docker_bridge in $(ip -o link show 2>/dev/null | sed -n 's/^[0-9][0-9]*: \(br-[0-9a-f][0-9a-f]*\):.*/\1/p'); do
+        uci_list_has "$keep.device" "$docker_bridge" || {
+            uci add_list "$keep.device=$docker_bridge"
+            changed_firewall=1
+        }
+    done
+
+    uci_list_has "$keep.subnet" "172.16.0.0/12" || {
+        uci add_list "$keep.subnet=172.16.0.0/12"
         changed_firewall=1
     }
 }
@@ -268,49 +287,38 @@ dedupe_docker_forwardings() {
     done
 }
 
-detach_network_docker() {
-    if [ "$(uci -q get network.docker 2>/dev/null || true)" = "interface" ]; then
-        device="$(uci -q get network.docker.device 2>/dev/null || true)"
-        ifname="$(uci -q get network.docker.ifname 2>/dev/null || true)"
-        proto="$(uci -q get network.docker.proto 2>/dev/null || true)"
-
-        if [ "$device" = "docker0" ] || [ "$ifname" = "docker0" ] || [ "$proto" = "none" ]; then
-            uci delete network.docker
-            changed_network=1
-        fi
-    fi
-
-    for section in $(uci -q show network | sed -n 's/^\(network\.[^=]*\)=device$/\1/p'); do
-        [ "$(uci -q get "$section.name" 2>/dev/null || true)" = "docker0" ] || continue
-        uci delete "$section"
+ensure_network_docker() {
+    [ "$(uci -q get network.docker 2>/dev/null || true)" = "interface" ] || {
+        uci set network.docker='interface'
         changed_network=1
-    done
+    }
+    [ "$(uci -q get network.docker.device 2>/dev/null || true)" = "docker0" ] || {
+        uci set network.docker.device='docker0'
+        changed_network=1
+    }
+    [ "$(uci -q get network.docker.proto 2>/dev/null || true)" = "none" ] || {
+        uci set network.docker.proto='none'
+        changed_network=1
+    }
 }
 
 command -v uci >/dev/null 2>&1 || exit 0
 
-detach_network_docker
+ensure_network_docker
 normalize_docker_firewall_zone
 dedupe_docker_forwardings
 
 if [ "$changed_network" = "1" ]; then
     uci commit network
-    printf '%s\n' "==> 已移除 OpenWrt UCI 网络接口 docker"
+    printf '%s\n' "==> 已恢复 OpenWrt UCI 网络接口 docker"
     luci_refresh_needed=1
-fi
-
-if uci -q changes network 2>/dev/null | grep -q 'network\.docker'; then
-    uci -q revert network.docker >/dev/null 2>&1 || true
-    luci_refresh_needed=1
-else
-    uci -q revert network.docker >/dev/null 2>&1 || true
 fi
 
 clear_pending_luci_docker_network_state
 
 if [ "$changed_firewall" = "1" ]; then
     uci commit firewall
-    printf '%s\n' "==> 已规范 Docker 防火墙 zone，改为直接绑定 docker0"
+    printf '%s\n' "==> 已规范 Docker 防火墙 zone，关联 docker 接口和 Docker bridge"
     luci_refresh_needed=1
     if [ -x /etc/init.d/firewall ]; then
         /etc/init.d/firewall restart >/dev/null 2>&1 || /etc/init.d/firewall reload >/dev/null 2>&1 || true
@@ -332,8 +340,8 @@ START=99
 STOP=10
 
 start() {
-    [ -x /usr/lib/openwrt-official-one-click/docker-detach.sh ] || return 0
-    /usr/lib/openwrt-official-one-click/docker-detach.sh >/dev/null 2>&1 || true
+    [ -x /usr/lib/openwrt-official-one-click/docker-network.sh ] || return 0
+    /usr/lib/openwrt-official-one-click/docker-network.sh >/dev/null 2>&1 || true
 }
 
 boot() {
@@ -351,19 +359,28 @@ EOF
 remove_docker_detach_helper() {
     init_file="/etc/init.d/openwrt-easy-docker-detach"
     helper_file="/usr/lib/$PROJECT_NAME/docker-detach.sh"
+    network_init_file="/etc/init.d/openwrt-easy-docker-network"
+    network_helper_file="/usr/lib/$PROJECT_NAME/docker-network.sh"
 
     if [ -x "$init_file" ]; then
         "$init_file" disable >/dev/null 2>&1 || true
     fi
+    if [ -x "$network_init_file" ]; then
+        "$network_init_file" disable >/dev/null 2>&1 || true
+    fi
 
-    rm -f "$init_file" "$helper_file"
+    rm -f "$init_file" "$helper_file" "$network_init_file" "$network_helper_file"
 }
 
 detach_docker_from_openwrt_network() {
     command -v uci >/dev/null 2>&1 || return 0
 
     write_docker_detach_helper
-    /usr/lib/"$PROJECT_NAME"/docker-detach.sh || true
+    /usr/lib/"$PROJECT_NAME"/docker-network.sh || true
+}
+
+ensure_docker_openwrt_network() {
+    detach_docker_from_openwrt_network
 }
 
 remove_luci_docker_parent() {

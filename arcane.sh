@@ -773,6 +773,7 @@ ensure_docker_lan_firewall() {
         uci set "$zone.input=ACCEPT"
         uci set "$zone.output=ACCEPT"
         uci set "$zone.forward=ACCEPT"
+        uci add_list "$zone.network=docker"
         uci add_list "$zone.device=docker0"
         changed=1
     else
@@ -781,15 +782,22 @@ ensure_docker_lan_firewall() {
         uci_set_if_needed "$zone.forward" ACCEPT && changed=1
     fi
 
-    while uci_list_has "$zone.network" docker; do
-        uci del_list "$zone.network=docker" 2>/dev/null || uci -q delete "$zone.network" || true
+    uci_list_has "$zone.network" docker || {
+        uci add_list "$zone.network=docker"
         changed=1
-    done
+    }
 
     uci_list_has "$zone.device" docker0 || {
         uci add_list "$zone.device=docker0"
         changed=1
     }
+
+    for docker_bridge in $(ip -o link show 2>/dev/null | sed -n 's/^[0-9][0-9]*: \(br-[0-9a-f][0-9a-f]*\):.*/\1/p'); do
+        uci_list_has "$zone.device" "$docker_bridge" || {
+            uci add_list "$zone.device=$docker_bridge"
+            changed=1
+        }
+    done
 
     # Docker Compose 会创建 br-xxxx 这类独立 bridge。按 172.16/12 纳入
     # docker zone，LAN -> docker 转发才能覆盖这些动态网络。
@@ -1317,7 +1325,7 @@ show_docker_storage_notice
 configure_docker_daemon_proxy
 ensure_docker_registry_mirrors
 ensure_docker_lan_firewall
-detach_docker_from_openwrt_network
+ensure_docker_openwrt_network
 
 mkdir -p "$ARCANE_DIR" "$ARCANE_PROJECTS_DIR"
 write_arcane_env

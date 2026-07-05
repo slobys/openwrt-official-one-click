@@ -2,6 +2,7 @@
 
 ## 0.4.11
 
+- Arcane 安装 / 更新会恢复 OpenWrt 默认的 `docker` 网络接口，并规范唯一 Docker 防火墙 zone，避免重复 zone 导致 firewall4 报 `docker_devices` 重定义；普通 Compose 项目继续使用 `ports: 主机端口:容器端口` 即可。
 - Arcane 安装 / 更新会自动选择适合 Docker `overlay2` 的数据目录：优先独立挂载的 `/opt/docker`，否则使用真实 ext4/xfs/btrfs 的 `/overlay/docker`；已有非 Arcane 容器或镜像时不会自动切换，避免影响现有项目。
 - Arcane 安装 / 更新时会显示 Docker 存储驱动、Docker Root Dir、所在分区和可用空间；检测到 `vfs` 或 Docker 数据目录位于 `overlayfs:/overlay` 时会提示空间虚胖和大镜像拉取风险。
 - 移除单独的官方 OpenWrt Docker / LuCI Dockerman 管理入口，不再下载 `docker.sh`，也不再提供 `openwrt-easy --docker` / `openwrt-easy --docker-uninstall`。

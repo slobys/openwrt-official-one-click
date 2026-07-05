@@ -49,20 +49,22 @@ while :; do
 2. 自定义 overlay 扩容
 3. 安装 / 更新 iStore 软件中心
 4. 一键安装 / 更新 Arcane（含 LuCI 入口）
-5. 安装 Argon 主题
-6. 查看系统信息
+5. 卸载 Arcane（保留 Docker Engine 和其它容器）
+6. 安装 Argon 主题
+7. 查看系统信息
 0. 退出
 ===========================================================
 EOF
-    printf "请输入选项 [0-6]: "
+    printf "请输入选项 [0-7]: "
     read choice
     case "$choice" in
         1) run_script system-init.sh ;;
         2) run_script expand-overlay.sh ;;
         3) run_script istore.sh ;;
         4) run_script arcane.sh ;;
-        5) run_script theme-argon.sh ;;
-        6) run_script doctor.sh ;;
+        5) run_script arcane.sh --uninstall ;;
+        6) run_script theme-argon.sh ;;
+        7) run_script doctor.sh ;;
         0) exit 0 ;;
         *) warn "无效选项" ;;
     esac

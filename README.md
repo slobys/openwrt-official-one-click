@@ -67,8 +67,9 @@ OPENWRT_EASY_FORCE_UPDATE=1 RAW_BASE=https://gitee.com/naiyou88/openwrt-official
 2. 自定义 overlay 扩容
 3. 安装 / 更新 iStore 软件中心
 4. 一键安装 / 更新 Arcane（含 LuCI 入口）
-5. 安装 Argon 主题
-6. 查看系统信息
+5. 卸载 Arcane（保留 Docker Engine 和其它容器）
+6. 安装 Argon 主题
+7. 查看系统信息
 0. 退出
 ```
 

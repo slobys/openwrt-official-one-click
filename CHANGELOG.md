@@ -2,6 +2,7 @@
 
 ## 0.4.11
 
+- Arcane 安装 / 更新时会显示 Docker 存储驱动、Docker Root Dir、所在分区和可用空间；检测到 `vfs` 或 Docker 数据目录位于 `overlayfs:/overlay` 时会提示空间虚胖和大镜像拉取风险。
 - 移除单独的官方 OpenWrt Docker / LuCI Dockerman 管理入口，不再下载 `docker.sh`，也不再提供 `openwrt-easy --docker` / `openwrt-easy --docker-uninstall`。
 - 菜单 4 改回直接安装 / 更新 Arcane，菜单 5 保留卸载 Arcane；命令行继续保留 `openwrt-easy --arcane` 和 `openwrt-easy --arcane-uninstall`。
 - Arcane 安装 / 更新时会清理旧版脚本和 Dockerman 写入的 LuCI 菜单文件，LuCI 左侧只保留「Arcane」入口。

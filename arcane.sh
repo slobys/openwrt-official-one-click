@@ -448,6 +448,74 @@ show_arcane_pull_path_notice() {
     log "镜像实际由 OpenWrt 本机 dockerd 拉取，会走 Docker daemon 的 registry/proxy 配置和本机默认网络出口"
 }
 
+docker_info_field() {
+    key="$1"
+
+    docker info 2>/dev/null | awk -F': ' -v key="$key" '
+        {
+            field = $1
+            sub(/^[ \t]+/, "", field)
+            if (field == key) {
+                print $2
+                exit
+            }
+        }
+    '
+}
+
+kb_to_mb() {
+    kb="$1"
+
+    case "$kb" in
+        ''|*[!0-9]*) printf '%s\n' "$kb" ;;
+        *) printf '%s\n' $(( (kb + 1023) / 1024 )) ;;
+    esac
+}
+
+show_docker_storage_notice() {
+    command -v docker >/dev/null 2>&1 || return 0
+    docker info >/dev/null 2>&1 || return 0
+
+    storage_driver="$(docker_info_field "Storage Driver" | sed -n '1p')"
+    docker_root="$(docker_info_field "Docker Root Dir" | sed -n '1p')"
+    backing_fs="$(docker_info_field "Backing Filesystem" | sed -n '1p')"
+    [ -n "$docker_root" ] || return 0
+
+    df_line="$(df -k "$docker_root" 2>/dev/null | awk 'NR==2 {print $1 " " $4}')"
+    df_device="$(printf '%s\n' "$df_line" | awk '{print $1}')"
+    df_avail_kb="$(printf '%s\n' "$df_line" | awk '{print $2}')"
+    df_avail_mb="$(kb_to_mb "$df_avail_kb")"
+
+    log "Docker 存储驱动: ${storage_driver:-未知}"
+    log "Docker 数据目录: $docker_root"
+    [ -n "$backing_fs" ] && log "Docker 底层文件系统: $backing_fs"
+    [ -n "$df_device" ] && [ -n "$df_avail_mb" ] && log "Docker 所在分区: $df_device，可用约 ${df_avail_mb}MB"
+
+    if [ "$storage_driver" = "vfs" ]; then
+        warn "检测到 Docker 正在使用 vfs 存储驱动；vfs 不共享镜像层，安装项目会明显虚胖，NPM 这类大镜像更容易报 no space left on device。"
+        if [ -d "$docker_root/vfs" ]; then
+            vfs_kb="$(du -sk "$docker_root/vfs" 2>/dev/null | awk '{print $1}')"
+            vfs_mb="$(kb_to_mb "$vfs_kb")"
+            [ -n "$vfs_mb" ] && warn "$docker_root/vfs 当前约 ${vfs_mb}MB，这是项目删除后空间不完全回落的常见来源。"
+        fi
+    fi
+
+    case "$df_device" in
+        overlayfs:/overlay|overlay|/overlay)
+            warn "Docker 数据目录仍在 OpenWrt 根 overlay 上，不是独立 ext4/xfs 分区；建议先用菜单 2 扩容 overlay，或把独立 ext4 分区挂载到 /opt/docker 后再部署大项目。"
+            ;;
+    esac
+
+    case "$df_avail_kb" in
+        ''|*[!0-9]*) ;;
+        *)
+            if [ "$df_avail_kb" -lt 4194304 ]; then
+                warn "Docker 所在分区可用空间不足 4GB；拉取 Nginx Proxy Manager 等镜像时，下载包、解压 layer、注册 layer 会同时占用临时空间。"
+            fi
+            ;;
+    esac
+}
+
 firewall_zone_sections() {
     zone_name="$1"
 
@@ -1095,6 +1163,7 @@ if ! start_docker; then
     die "Docker 服务未正常运行，请根据上面的日志排查内核模块、空间或 dockerd 配置"
 fi
 show_arcane_pull_path_notice
+show_docker_storage_notice
 configure_docker_daemon_proxy
 ensure_docker_registry_mirrors
 ensure_docker_lan_firewall

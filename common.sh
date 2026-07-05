@@ -371,10 +371,27 @@ remove_luci_docker_parent() {
     parent_file="$menu_dir/luci-app-openwrt-easy-docker.json"
     compat_file="$menu_dir/luci-app-openwrt-easy-dockerman-compat.json"
     routes_file="$menu_dir/luci-app-openwrt-easy-dockerman-routes.json"
+    removed=0
 
     [ -d "$menu_dir" ] || return 0
 
     rm -f "$parent_file" "$compat_file" "$routes_file"
+
+    for menu_file in "$menu_dir"/*.json; do
+        [ -f "$menu_file" ] || continue
+        case "$menu_file" in
+            *luci-app-arcane.json) continue ;;
+        esac
+
+        if grep -q 'dockerman\|luci-app-dockerman' "$menu_file"; then
+            rm -f "$menu_file"
+            removed=1
+        fi
+    done
+
+    if [ "$removed" = "1" ]; then
+        log "已清理旧版 Docker / Dockerman LuCI 菜单文件"
+    fi
 }
 
 script_dir() {

@@ -109,6 +109,7 @@ OPENWRT_EASY_FORCE_UPDATE=1 RAW_BASE=https://gitee.com/naiyou88/openwrt-official
 - iStore 安装完成后会刷新 LuCI 菜单缓存、重启 Web 相关服务并启动 `tasks`，让软件中心尽量不重启系统就出现在菜单里。
 - iStore 官方安装脚本只支持 `x86_64` 和 `arm64` 设备，其它架构会直接退出。
 - Arcane 依赖 Docker，脚本会安装 `dockerd` / `docker` / `docker-compose` 并启动 `/etc/init.d/dockerd`。建议先完成 overlay 扩容，避免 Docker 镜像占满系统空间。
+- Arcane 安装 / 更新会自动检测适合 Docker `overlay2` 的数据目录：如果 `/opt` 是独立 ext4/xfs/btrfs 挂载点，会优先使用 `/opt/docker`；否则会使用真实 ext4/xfs/btrfs 的 `/overlay/docker`，避免 Docker Root Dir 落在 `overlayfs:/overlay` 根 overlay 后退成低效 `vfs`。检测到已有非 Arcane 容器或镜像时不会自动切换，避免影响现有项目；需要强制指定可设置 `ARCANE_DOCKER_DATA_ROOT=/overlay/docker openwrt-easy --arcane`。
 - Arcane 安装 / 更新会检测 Docker 存储驱动、Docker Root Dir、所在分区和可用空间；如果检测到 `Storage Driver: vfs` 或 Docker 数据目录仍在 `overlayfs:/overlay` 根分区，会提示该环境不适合部署 Nginx Proxy Manager 这类大镜像。`vfs` 不共享镜像层，项目删除后空间也可能不会马上回到安装前。
 - Arcane 官方容器镜像支持 `x86_64` / `arm64` / `armv7` / `riscv64`，其它架构会直接退出。
 - Arcane 默认访问地址是 `http://<LAN-IP>:3552`，也会添加到 LuCI 左侧一级「Arcane」；默认账号 `arcane`，默认密码 `arcane-admin`，首次登录后请立即修改密码。

@@ -17,6 +17,7 @@ ARCANE_NETWORK_MODE="${ARCANE_NETWORK_MODE:-host}"
 ARCANE_DOCKER_IMAGE_PULL_TIMEOUT="${ARCANE_DOCKER_IMAGE_PULL_TIMEOUT:-${DOCKER_IMAGE_PULL_TIMEOUT:-}}"
 ARCANE_REGISTRY_TIMEOUT="${ARCANE_REGISTRY_TIMEOUT:-${REGISTRY_TIMEOUT:-}}"
 ARCANE_DOCKER_API_TIMEOUT="${ARCANE_DOCKER_API_TIMEOUT:-${DOCKER_API_TIMEOUT:-}}"
+ARCANE_DOCKER_DATA_ROOT="${ARCANE_DOCKER_DATA_ROOT:-${DOCKER_DATA_ROOT:-auto}}"
 DEFAULT_DOCKER_REGISTRY_MIRRORS="${DEFAULT_DOCKER_REGISTRY_MIRRORS:-https://docker.1ms.run https://docker.m.daocloud.io}"
 DOCKER_REGISTRY_MIRRORS_MODE="${DOCKER_REGISTRY_MIRRORS_MODE:-auto}"
 SCRIPT_MANAGED_DOCKER_REGISTRY_MIRRORS="${SCRIPT_MANAGED_DOCKER_REGISTRY_MIRRORS:-http://mirror.baidubce.com https://docker.1ms.run https://docker.m.daocloud.io https://docker.1panel.live https://registry.linkease.net:5443}"
@@ -461,6 +462,153 @@ docker_info_field() {
             }
         }
     '
+}
+
+mount_fs_type() {
+    mount_point="$1"
+    [ -r /proc/mounts ] || return 1
+
+    awk -v mount_point="$mount_point" '$2 == mount_point { print $3; exit }' /proc/mounts
+}
+
+fs_supports_overlay2() {
+    fs_type="$1"
+
+    case "$fs_type" in
+        ext2|ext3|ext4|xfs|btrfs) return 0 ;;
+    esac
+
+    return 1
+}
+
+arcane_docker_data_root_is_explicit() {
+    case "$ARCANE_DOCKER_DATA_ROOT" in
+        /*) return 0 ;;
+    esac
+
+    return 1
+}
+
+detect_arcane_docker_data_root() {
+    preferred="$ARCANE_DOCKER_DATA_ROOT"
+
+    case "$preferred" in
+        ""|auto) ;;
+        keep|current|off|0|false)
+            return 1
+            ;;
+        /*)
+            printf '%s\n' "$preferred"
+            return 0
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+
+    for mount_point in /opt /overlay; do
+        fs_type="$(mount_fs_type "$mount_point" 2>/dev/null || true)"
+        [ -n "$fs_type" ] || continue
+        fs_supports_overlay2 "$fs_type" || continue
+
+        printf '%s\n' "$mount_point/docker"
+        return 0
+    done
+
+    return 1
+}
+
+docker_has_non_arcane_objects() {
+    docker_ready || return 1
+
+    non_arcane_containers="$(
+        docker ps -a --format '{{.Names}}' 2>/dev/null |
+            sed '/^$/d' |
+            grep -v '^arcane$' || true
+    )"
+    [ -z "$non_arcane_containers" ] || return 0
+
+    non_arcane_images="$(
+        docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null |
+            sed '/^$/d' |
+            grep -v "^$ARCANE_IMAGE$" |
+            grep -v '^ghcr.io/getarcaneapp/manager:latest$' || true
+    )"
+    [ -z "$non_arcane_images" ] || return 0
+
+    return 1
+}
+
+configure_docker_storage_for_arcane() {
+    command -v uci >/dev/null 2>&1 || {
+        warn "未检测到 uci，跳过 Docker 数据目录自动配置"
+        return 0
+    }
+    [ -f /etc/config/dockerd ] || {
+        warn "未检测到 /etc/config/dockerd，跳过 Docker 数据目录自动配置"
+        return 0
+    }
+
+    case "$ARCANE_DOCKER_DATA_ROOT" in
+        ""|auto|keep|current|off|0|false|/*) ;;
+        *) die "ARCANE_DOCKER_DATA_ROOT 必须是绝对路径，或 auto/keep" ;;
+    esac
+
+    target_root="$(detect_arcane_docker_data_root || true)"
+    [ -n "$target_root" ] || {
+        warn "未找到适合 overlay2 的独立 ext4/xfs/btrfs 挂载点，保留当前 Docker 数据目录"
+        return 0
+    }
+
+    current_root="$(uci -q get dockerd.globals.data_root 2>/dev/null || true)"
+    if [ -z "$current_root" ] && docker_ready; then
+        current_root="$(docker_info_field "Docker Root Dir" | sed -n '1p')"
+    fi
+    [ -n "$current_root" ] || current_root="/opt/docker"
+
+    current_driver="$(uci -q get dockerd.globals.storage_driver 2>/dev/null || true)"
+    if [ -z "$current_driver" ] && docker_ready; then
+        current_driver="$(docker_info_field "Storage Driver" | sed -n '1p')"
+    fi
+
+    if [ "$current_root" = "$target_root" ] && [ "$current_driver" = "overlay2" ]; then
+        log "Docker 数据目录已在合适位置: $target_root"
+        return 0
+    fi
+
+    if docker_ready && docker_has_non_arcane_objects && ! arcane_docker_data_root_is_explicit; then
+        warn "检测到 Docker 里已有非 Arcane 容器或镜像，避免影响现有项目，暂不自动切换 Docker 数据目录。"
+        warn "如需强制指定新目录，可先备份/迁移现有容器后执行: ARCANE_DOCKER_DATA_ROOT=$target_root openwrt-easy --arcane"
+        return 0
+    fi
+
+    if docker_ready && docker_has_non_arcane_objects && arcane_docker_data_root_is_explicit; then
+        warn "已按 ARCANE_DOCKER_DATA_ROOT 强制切换 Docker 数据目录；旧目录里的现有容器/镜像不会自动迁移。"
+    fi
+
+    if [ "$current_root" != "$target_root" ] && [ -d "$current_root" ] && [ -n "$(ls -A "$current_root" 2>/dev/null || true)" ] && ! docker_ready && ! arcane_docker_data_root_is_explicit; then
+        warn "Docker 当前不可用，且 $current_root 已有数据；为避免误切换，暂不自动修改 Docker 数据目录。"
+        warn "确认不需要旧数据后，可手动清理旧目录，再重新执行 Arcane 安装。"
+        return 0
+    fi
+
+    mkdir -p "$target_root"
+    uci -q show dockerd.globals >/dev/null 2>&1 || uci set dockerd.globals='globals'
+    uci set "dockerd.globals.data_root=$target_root"
+    uci set "dockerd.globals.storage_driver=overlay2"
+    uci commit dockerd
+
+    init_script="$(docker_init_script 2>/dev/null || true)"
+    if [ -n "$init_script" ] && docker_ready; then
+        "$init_script" stop >/dev/null 2>&1 || true
+        sleep 2
+    fi
+
+    log "已配置 Docker 数据目录: $target_root"
+    log "已配置 Docker 存储驱动: overlay2"
+    if [ "$current_root" != "$target_root" ] && [ -d "$current_root" ]; then
+        warn "旧 Docker 数据目录仍保留在 $current_root；确认新 Arcane 正常后，可按需手动清理旧目录释放空间。"
+    fi
 }
 
 kb_to_mb() {
@@ -1155,6 +1303,8 @@ fi
 ensure_pkg dockerd || die "安装 dockerd 失败，请先检查软件源和设备空间"
 ensure_pkg docker docker || die "安装 docker 客户端失败"
 ensure_pkg docker-compose || die "安装 docker-compose 失败"
+
+configure_docker_storage_for_arcane
 
 log "启动 Docker 服务"
 command -v docker >/dev/null 2>&1 || die "docker 命令不可用"

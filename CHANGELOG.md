@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.12
+
+- 修复菜单 2 在 EXT4 固件上直接退出：根据真实挂载设备自动识别根分区，原地扩大分区后使用独立的 `resize2fs` 包扩展文件系统，不格式化、不迁移数据、不改 fstab。
+- EXT4 分支仅允许 GPT/MBR 的末尾普通根分区向后扩容；校验分区起点、扇区大小和内核容量，确认后备份磁盘首尾分区表，支持重启后重新运行完成扩容。大小表示根分区扩容后的总容量。
+- 处理官方 EXT4 镜像的在线扩容限制：匹配已知 Invalid argument 错误后，需再次确认只读维护与立即重启；只读验证失败或其他文件系统错误不强制扩容。
+- 保留原 overlayfs 扩容流程；验证范围与操作说明见 [扩容说明](docs/expansion.md)。
+
 ## 0.4.11
 
 - Arcane 安装 / 更新会删除 OpenWrt UCI 里的 `network.docker` 接口，避免 OpenClash / PassWall 等分流插件把 Docker 当作普通接口后影响国内直连；同时规范唯一 Docker 防火墙 zone，并直接关联 `docker0`、Docker Compose 的 `br-*` bridge 和 Docker 子网，普通 Compose 项目继续使用 `ports: 主机端口:容器端口` 即可。

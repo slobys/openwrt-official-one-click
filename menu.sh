@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+DIR="$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)"
 # shellcheck disable=SC1091
 . "$DIR/common.sh"
 
@@ -46,7 +46,7 @@ while :; do
 
 ================ OpenWrt 官方原版一键助手 ================
 1. 基础初始化（时区 / 中文界面 / SFTP / 常用下载工具）
-2. 自定义 overlay 扩容
+2. 磁盘扩容（EXT4 根分区 / overlay）
 3. 安装 / 更新 iStore 软件中心
 4. 一键安装 / 更新 Arcane（含 LuCI 入口）
 5. 卸载 Arcane

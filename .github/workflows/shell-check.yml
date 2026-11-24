@@ -14,3 +14,11 @@ jobs:
           for file in *.sh; do
             sh -n "$file"
           done
+      - name: Install regression prerequisites
+        run: sudo apt-get update && sudo apt-get install -y busybox shellcheck
+      - name: Check expansion shell portability
+        run: |
+          busybox ash -n expand-overlay.sh
+          shellcheck -S warning expand-overlay.sh menu.sh
+      - name: Test disk expansion in isolated chroots
+        run: python3 tests/test_expand.py
